@@ -1,0 +1,27 @@
+# Flutter / Dart
+.dart_tool/
+build/
+*.local
+
+# Android
+*.iml
+.idea/
+*.keystore
+*.jks
+*.properties
+local.properties
+
+# Windows
+.windows/
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
