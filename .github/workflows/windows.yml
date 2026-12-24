@@ -24,13 +24,13 @@ jobs:
       - name: Flutter doctor
         run: flutter doctor -v
 
-      - name: Get dependencies
-        run: flutter pub get
-
       - name: Enable Windows desktop support
         run: |
           flutter config --enable-windows-desktop
-          flutter create --project-name up_bhulekh_windows --platforms windows --overwrite .
+          flutter create --project-name up_bhulekh_windows --platforms windows .
+
+      - name: Get dependencies
+        run: flutter pub get
 
       - name: Analyze code
         run: flutter analyze --no-fatal-warnings
