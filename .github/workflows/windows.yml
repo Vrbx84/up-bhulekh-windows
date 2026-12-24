@@ -30,7 +30,7 @@ jobs:
       - name: Enable Windows desktop support
         run: |
           flutter config --enable-windows-desktop
-          flutter create --platforms windows --overwrite .
+          flutter create --project-name up_bhulekh_windows --platforms windows --overwrite .
 
       - name: Analyze code
         run: flutter analyze --no-fatal-warnings
