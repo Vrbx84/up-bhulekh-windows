@@ -1,0 +1,45 @@
+name: Windows Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.22.0'
+          channel: 'stable'
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Zip build artifacts
+        run: |
+          Compress-Archive -Path "build/windows/runner/Release/*" -DestinationPath "up-bhulekh-windows.zip"
+
+      - name: Upload release asset
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          files: up-bhulekh-windows.zip
+          tag_name: v${{ github.run_number }}
+          name: "Windows Build ${{ github.run_number }}"
+          body: "Automated Windows build of UP Bhulekh app"
+          generate_release_notes: true
