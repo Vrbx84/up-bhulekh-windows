@@ -1,6 +1,7 @@
 /// भू-नक्शा स्क्रीन
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
+import 'package:up_bhulekh_windows/models/land_record_models.dart';
 
 class NakshaScreen extends StatefulWidget {
   const NakshaScreen({super.key});
