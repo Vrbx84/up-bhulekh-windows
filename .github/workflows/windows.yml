@@ -21,14 +21,20 @@ jobs:
           flutter-version: '3.22.0'
           channel: 'stable'
 
+      - name: Flutter doctor
+        run: flutter doctor -v
+
       - name: Get dependencies
-        run: flutter pub get
+        run: flutter pub get --verbose
 
       - name: Enable Windows desktop
         run: flutter config --enable-windows-desktop
 
+      - name: Analyze code
+        run: flutter analyze
+
       - name: Build Windows release
-        run: flutter build windows --release
+        run: flutter build windows --release --verbose
 
       - name: Zip build artifacts
         run: |
