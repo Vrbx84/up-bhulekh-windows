@@ -9,6 +9,7 @@ import 'package:up_bhulekh_windows/screens/services_screen.dart';
 import 'package:up_bhulekh_windows/screens/settings_screen.dart';
 import 'package:up_bhulekh_windows/screens/tools_screen.dart';
 import 'package:up_bhulekh_windows/screens/vaad_screen.dart';
+import 'package:up_bhulekh_windows/screens/varasat_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 
@@ -133,6 +134,12 @@ class HomeScreen extends StatelessWidget {
                 ]),
                 const SizedBox(height: 18),
                 _section(context, 'रजिस्ट्री, सर्कल रेट व अन्य सेवाएं', [
+                  _MenuEntry(
+                    'वरासत स्थिति',
+                    'आवेदन संख्या से स्थिति व वारिस विवरण (बिना कैप्चा)',
+                    Icons.family_restroom_rounded,
+                    () => _open(context, const VarasatScreen()),
+                  ),
                   _MenuEntry(
                     'जमीन की रजिस्ट्री',
                     'IGRSUP इंडेक्स खोज (कैप्चा सहित)',

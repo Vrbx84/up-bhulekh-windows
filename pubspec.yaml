@@ -25,3 +25,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon.png
+    - assets/isrg_root_yr.pem
