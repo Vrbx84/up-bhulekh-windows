@@ -1,7 +1,15 @@
-/// भू-नक्शा स्क्रीन
+/// Real Bhu-Naksha Screen — wired to live upbhunaksha.gov.in API (base64 PNG map).
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:up_bhulekh_windows/api/naksha_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/theme/app_theme.dart';
+import 'package:up_bhulekh_windows/theme/glass.dart';
 
 class NakshaScreen extends StatefulWidget {
   const NakshaScreen({super.key});
@@ -11,41 +19,22 @@ class NakshaScreen extends StatefulWidget {
 }
 
 class _NakshaScreenState extends State<NakshaScreen> {
-  final BhulekhApi _api = BhulekhApi();
-  List<District> _districts = [];
-  List<Tehsil> _tehsils = [];
-  List<Village> _villages = [];
-  String? _districtId, _tehsilId, _villageId;
-  final _gataController = TextEditingController();
-  Map<String, dynamic>? _nakshaData;
+  final NakshaSession _session = NakshaSession();
+  final _gataCtrl = TextEditingController();
+
+  List<NakshaPlace> _districts = [];
+  List<NakshaPlace> _tehsils = [];
+  List<NakshaPlace> _villages = [];
+  NakshaPlace? _district;
+  NakshaPlace? _tehsil;
+  NakshaPlace? _village;
+
   bool _loading = false;
+  String _loadingText = 'लोड हो रहा है...';
   String? _error;
-
-  Future<void> _loadDistricts() async {
-    final data = await _api.fetchDistricts();
-    setState(() => _districts = data.map((e) => District.fromJson(e)).toList());
-  }
-
-  Future<void> _fetch() async {
-    if (_districtId == null || _tehsilId == null || _villageId == null || _gataController.text.isEmpty) {
-      setState(() => _error = 'जिला, तहसील, ग्राम और गाटा संख्या ज़रूरी है');
-      return;
-    }
-    setState(() { _loading = true; _error = null; _nakshaData = null; });
-    try {
-      final data = await _api.fetchNaksha(
-        district: _districtId!,
-        tehsil: _tehsilId!,
-        village: _villageId!,
-        gataNumber: _gataController.text,
-      );
-      setState(() => _nakshaData = data);
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      setState(() => _loading = false);
-    }
-  }
+  String? _plotInfo;
+  Uint8List? _mapBytes;
+  String? _savedPath;
 
   @override
   void initState() {
@@ -54,92 +43,264 @@ class _NakshaScreenState extends State<NakshaScreen> {
   }
 
   @override
+  void dispose() {
+    _gataCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDistricts() async {
+    setState(() {
+      _loading = true;
+      _loadingText = 'भू-नक्शा जिला सूची लोड हो रही है...';
+      _error = null;
+    });
+    try {
+      final list = await _session.levelValues(1, '');
+      if (mounted) setState(() => _districts = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'जिला सूची नहीं मिली: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadTehsils(NakshaPlace d) async {
+    setState(() {
+      _district = d;
+      _tehsil = null;
+      _village = null;
+      _tehsils = [];
+      _villages = [];
+      _loading = true;
+      _loadingText = 'तहसील सूची लोड हो रही है...';
+      _error = null;
+    });
+    try {
+      final list = await _session.levelValues(2, d.code);
+      if (mounted) setState(() => _tehsils = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'तहसील सूची नहीं मिली: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadVillages(NakshaPlace t) async {
+    final d = _district;
+    if (d == null) return;
+    setState(() {
+      _tehsil = t;
+      _village = null;
+      _villages = [];
+      _loading = true;
+      _loadingText = 'ग्राम सूची लोड हो रही है...';
+      _error = null;
+    });
+    try {
+      final list = await _session.levelValues(3, '${d.code},${t.code}');
+      if (mounted) setState(() => _villages = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'ग्राम सूची नहीं मिली: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _fetchPlot() async {
+    final d = _district;
+    final t = _tehsil;
+    final v = _village;
+    final gata = _gataCtrl.text.trim();
+    if (d == null || t == null || v == null || gata.isEmpty) {
+      setState(() => _error = 'कृपया जिला, तहसील, ग्राम और गाटा संख्या डालें।');
+      return;
+    }
+    final gisCode = '${d.code}${t.code}${v.code}';
+    setState(() {
+      _loading = true;
+      _loadingText = 'गाटा नक्शा लोड हो रहा है...';
+      _error = null;
+      _plotInfo = null;
+      _mapBytes = null;
+      _savedPath = null;
+    });
+    try {
+      final info = await _session.plotInfo(gisCode, gata);
+      final b64 = await _session.plotImageBase64(gisCode, gata);
+      Uint8List? bytes;
+      if (b64 != null && b64.isNotEmpty) {
+        final cleaned = b64.contains(',') ? b64.split(',').last : b64;
+        bytes = base64Decode(cleaned.replaceAll(RegExp(r'\s+'), ''));
+      }
+      if (mounted) {
+        setState(() {
+          _plotInfo = info;
+          _mapBytes = bytes;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'नक्शा लोड नहीं हुआ: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _saveImage() async {
+    final bytes = _mapBytes;
+    if (bytes == null) return;
+    try {
+      final dir = (await getDownloadsDirectory()) ?? await getApplicationDocumentsDirectory();
+      final file = File(p.join(dir.path, 'Naksha_${_village?.code ?? 'plot'}_${_gataCtrl.text.trim()}.png'));
+      await file.writeAsBytes(bytes);
+      if (mounted) setState(() => _savedPath = 'नक्शा सेव हुआ: ${file.path}');
+    } catch (e) {
+      if (mounted) setState(() => _savedPath = 'सेव नहीं हुआ: $e');
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final p = ThemeScope.paletteOf(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('भू-नक्शा')),
+      appBar: const GlassAppBar(title: 'भू-नक्शा (गाटा नक्शा)'),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
+          constraints: const BoxConstraints(maxWidth: 840),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildDropdown('जिला', _districts.map((d) => d.name).toList(), (v) {
-                  final d = _districts.firstWhere((x) => x.name == v);
-                  setState(() { _districtId = d.id; _tehsils = []; _villages = []; _tehsilId = null; _villageId = null; });
-                  _loadTehsils(d.id);
-                }),
-                const SizedBox(height: 16),
-                _buildDropdown('तहसील', _tehsils.map((t) => t.name).toList(), (v) {
-                  final t = _tehsils.firstWhere((x) => x.name == v);
-                  setState(() { _tehsilId = t.id; _villages = []; _villageId = null; });
-                  _loadVillages(t.id);
-                }),
-                const SizedBox(height: 16),
-                _buildDropdown('ग्राम', _villages.map((v) => v.name).toList(), (v) {
-                  final vi = _villages.firstWhere((x) => x.name == v);
-                  setState(() => _villageId = vi.id);
-                }),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _gataController,
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    labelText: 'गाटा संख्या',
-                    hintText: 'गाटा नंबर डालें',
+                GlassCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      SelectField(
+                        label: 'जिला',
+                        valueText: _district?.name ?? 'जिला चुनें',
+                        enabled: _districts.isNotEmpty,
+                        onTap: () async {
+                          final picked = await showSearchablePicker<NakshaPlace>(
+                            context: context,
+                            title: 'जिला चुनें',
+                            items: _districts,
+                            labelOf: (x) => x.nameEn.isEmpty ? x.name : '${x.name} (${x.nameEn})',
+                          );
+                          if (picked != null) await _loadTehsils(picked);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      SelectField(
+                        label: 'तहसील',
+                        valueText: _tehsil?.name ?? 'तहसील चुनें',
+                        enabled: _tehsils.isNotEmpty,
+                        onTap: () async {
+                          final picked = await showSearchablePicker<NakshaPlace>(
+                            context: context,
+                            title: 'तहसील चुनें',
+                            items: _tehsils,
+                            labelOf: (x) => x.nameEn.isEmpty ? x.name : '${x.name} (${x.nameEn})',
+                          );
+                          if (picked != null) await _loadVillages(picked);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      SelectField(
+                        label: 'ग्राम',
+                        valueText: _village?.name ?? 'ग्राम चुनें',
+                        enabled: _villages.isNotEmpty,
+                        onTap: () async {
+                          final picked = await showSearchablePicker<NakshaPlace>(
+                            context: context,
+                            title: 'ग्राम चुनें',
+                            items: _villages,
+                            labelOf: (x) => x.nameEn.isEmpty ? x.name : '${x.name} (${x.nameEn})',
+                          );
+                          if (picked != null) setState(() => _village = picked);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _gataCtrl,
+                        onSubmitted: (_) => _fetchPlot(),
+                        decoration: const InputDecoration(
+                          labelText: 'गाटा / प्लॉट संख्या',
+                          hintText: 'जैसे 551',
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 44,
+                        child: FilledButton.icon(
+                          onPressed: _loading ? null : _fetchPlot,
+                          icon: const Icon(Icons.map_rounded),
+                          label: const Text('नक्शा देखें'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 40,
-                  child: ElevatedButton.icon(
-                    onPressed: _loading ? null : _fetch,
-                    icon: const Icon(Icons.map),
-                    label: const Text('नक्शा देखें'),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                if (_error != null)
-                  Container(padding: const EdgeInsets.all(12), color: Colors.red.shade50, child: Text(_error!, style: const TextStyle(color: Colors.red))),
-                if (_nakshaData != null) ...[
-                  const Text('नक्शा विवरण', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 14),
+                if (_loading) LoadingBanner(text: _loadingText),
+                if (_error != null) ...[
                   const SizedBox(height: 8),
-                  Text('गाटा: ${_nakshaData!['gata_number'] ?? '-'}', style: const TextStyle(fontSize: 14)),
-                  Text('मालिक: ${_nakshaData!['owner_name'] ?? '-'}', style: const TextStyle(fontSize: 14)),
-                  Text('क्षेत्रफल: ${_nakshaData!['area_hectare'] ?? '-'} हेक्टेयर', style: const TextStyle(fontSize: 14)),
-                  const SizedBox(height: 16),
-                  if (_nakshaData!['image_url'] != null)
-                    Image.network(_nakshaData!['image_url'], height: 200, fit: BoxFit.cover),
+                  ErrorBanner(message: _error!, onRetry: _fetchPlot),
+                ],
+                if (_plotInfo != null || _mapBytes != null) ...[
+                  const SizedBox(height: 14),
+                  GlassCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_mapBytes != null) ...[
+                          Center(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                color: Colors.white,
+                                padding: const EdgeInsets.all(8),
+                                child: Image.memory(
+                                  _mapBytes!,
+                                  fit: BoxFit.contain,
+                                  height: 360,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _saveImage,
+                            icon: const Icon(Icons.save_alt_rounded),
+                            label: const Text('नक्शा PNG सेव करें'),
+                          ),
+                          if (_savedPath != null) ...[
+                            const SizedBox(height: 6),
+                            SelectableText(_savedPath!, style: TextStyle(color: p.accent, fontSize: 12)),
+                          ],
+                          const SizedBox(height: 12),
+                        ],
+                        if (_plotInfo != null && _plotInfo!.isNotEmpty) ...[
+                          Text(
+                            'प्लॉट विवरण:',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.accent),
+                          ),
+                          const SizedBox(height: 6),
+                          SelectableText(
+                            _plotInfo!,
+                            style: TextStyle(color: p.textPrimary, fontSize: 13.5),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Future<void> _loadTehsils(String districtId) async {
-    try {
-      final data = await _api.fetchTehsils(districtId);
-      setState(() => _tehsils = data.map((e) => Tehsil.fromJson(e)).toList());
-    } catch (_) {}
-  }
-
-  Future<void> _loadVillages(String tehsilId) async {
-    try {
-      final data = await _api.fetchVillages(tehsilId);
-      setState(() => _villages = data.map((e) => Village.fromJson(e)).toList());
-    } catch (_) {}
-  }
-
-  Widget _buildDropdown(String label, List<String> items, ValueChanged<String> onChanged) {
-    return DropdownButtonFormField<String>(
-      items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-      onChanged: items.isEmpty ? null : (v) => onChanged(v ?? ''),
-      decoration: InputDecoration(border: const OutlineInputBorder(), labelText: label),
     );
   }
 }

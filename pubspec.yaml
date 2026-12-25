@@ -1,7 +1,7 @@
 name: up_bhulekh_windows
-description: 'UP Bhulekh khatauni app - Windows desktop version (unofficial). Land records: khatauni, registry, vaad, naksha, circle rate from official UP government portals.'
+description: "UP Bhulekh khatauni app - Windows desktop version (unofficial). Land records: khatauni, registry, vaad, naksha, circle rate from official UP government portals."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+1
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -9,16 +9,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.1
-  dio: ^5.4.0
+  crypto: ^3.0.3
+  pointycastle: ^3.9.1
   path_provider: ^2.1.2
   path: ^1.9.0
   shared_preferences: ^2.2.2
-  intl: ^0.19.0
-  pdf: ^3.11.0
-  printing: ^5.12.0
   url_launcher: ^6.2.1
-  google_fonts: ^6.1.0
 
 dev_dependencies:
   flutter_test:

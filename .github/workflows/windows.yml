@@ -7,6 +7,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -20,34 +23,62 @@ jobs:
         with:
           flutter-version: '3.22.0'
           channel: 'stable'
+          cache: true
 
       - name: Flutter doctor
         run: flutter doctor -v
 
       - name: Enable Windows desktop support
+        shell: pwsh
         run: |
           flutter config --enable-windows-desktop
           flutter create --project-name up_bhulekh_windows --platforms windows .
+          # Guard against template MyApp test if flutter create generated one
+          if (Test-Path "test/widget_test.dart") {
+            $content = Get-Content "test/widget_test.dart" -Raw
+            if ($content -match "MyApp") {
+              Remove-Item "test/widget_test.dart" -Force
+            }
+          }
 
       - name: Get dependencies
         run: flutter pub get
 
       - name: Analyze code
-        run: flutter analyze --no-fatal-warnings
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos
+
+      - name: Run widget tests
+        run: flutter test
 
       - name: Build Windows release
         run: flutter build windows --release
 
       - name: Zip build artifacts
+        shell: pwsh
         run: |
-          Compress-Archive -Path "build/windows/runner/Release/*" -DestinationPath "up-bhulekh-windows.zip"
+          $releaseDir = "build/windows/x64/runner/Release"
+          if (-not (Test-Path $releaseDir)) {
+            $releaseDir = "build/windows/runner/Release"
+          }
+          if (-not (Test-Path $releaseDir)) {
+            throw "Windows Release directory not found!"
+          }
+          Write-Host "Packaging from: $releaseDir"
+          Get-ChildItem $releaseDir
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath "up-bhulekh-windows.zip" -Force
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: up-bhulekh-windows-release
+          path: up-bhulekh-windows.zip
 
       - name: Upload release asset
         uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         with:
           files: up-bhulekh-windows.zip
           tag_name: v${{ github.run_number }}
           name: "Windows Build ${{ github.run_number }}"
-          body: "Automated Windows build of UP Bhulekh app"
+          body: "Automated Windows release build of UP Bhulekh (Unofficial) ported from Vrbx84/up-bhulekh."
           generate_release_notes: true

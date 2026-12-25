@@ -1,134 +1,271 @@
-/// होम स्क्रीन — जिला, तहसील, ग्राम पिकर और मुख्य मेनू
+/// Categorized Liquid Glass Home Dashboard matching Vrbx84/up-bhulekh Android.
 import 'package:flutter/material.dart';
-import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
-import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/api/vaad_api.dart';
+import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
-import 'package:up_bhulekh_windows/screens/registry_screen.dart';
-import 'package:up_bhulekh_windows/screens/vaad_screen.dart';
 import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
+import 'package:up_bhulekh_windows/screens/registry_screen.dart';
+import 'package:up_bhulekh_windows/screens/services_screen.dart';
 import 'package:up_bhulekh_windows/screens/settings_screen.dart';
+import 'package:up_bhulekh_windows/screens/tools_screen.dart';
+import 'package:up_bhulekh_windows/screens/vaad_screen.dart';
+import 'package:up_bhulekh_windows/theme/app_theme.dart';
+import 'package:up_bhulekh_windows/theme/glass.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+class _MenuEntry {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
 
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  const _MenuEntry(this.title, this.subtitle, this.icon, this.onTap);
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  final BhulekhApi _api = BhulekhApi();
-  List<District> _districts = [];
-  bool _loading = false;
-  String? _error;
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
 
-  @override
-  void initState() {
-    super.initState();
-    _loadDistricts();
-  }
-
-  Future<void> _loadDistricts() async {
-    setState(() => _loading = true);
-    try {
-      final data = await _api.fetchDistricts();
-      setState(() => _districts = data.map((e) => District.fromJson(e)).toList());
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      setState(() => _loading = false);
-    }
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = ThemeScope.paletteOf(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('UP भूलेख (विंडोज़)'),
-        centerTitle: true,
+      appBar: GlassAppBar(
+        title: 'UP भूलेख (Windows) • Unofficial',
+        showBack: false,
+        actions: [
+          IconButton(
+            icon: Icon(Icons.settings_rounded, color: p.bannerContent, size: 20),
+            tooltip: 'सेटिंग / थीम',
+            onPressed: () => _open(context, const SettingsScreen()),
+          ),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: _loading
-              ? const CircularProgressIndicator()
-              : _error != null
-                  ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-                  : Column(
-                      children: [
-                        const SizedBox(height: 24),
-                        const Text(
-                          'उत्तर प्रदेश जमीन रिकॉर्ड',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          constraints: const BoxConstraints(maxWidth: 1020),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GlassCard(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: p.accent.withOpacity(0.14),
+                          border: Border.all(color: p.accent.withOpacity(0.35)),
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'खतौनी • रजिस्ट्री • वाद • नक्शा • सर्कल रेट',
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 32),
-                        _buildMenuGrid(),
-                        const SizedBox(height: 24),
-                        if (_districts.isNotEmpty) ...[
-                          const Text('जिला चुनें:', style: TextStyle(fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<String>(
-                            items: _districts
-                                .map((d) => DropdownMenuItem(
-                                      value: d.id,
-                                      child: Text(d.name),
-                                    ))
-                                .toList(),
-                            onChanged: (val) {},
-                            decoration: const InputDecoration(
-                              border: OutlineInputBorder(),
-                              hintText: 'जिला चुनें',
+                        child: Icon(Icons.landscape_rounded, color: p.accent, size: 28),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'उत्तर प्रदेश जमीन रिकॉर्ड (लाइव सरकारी पोर्टल)',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
+                              ),
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'खतौनी • भू-नक्शा • वाद (RCCMS) • रजिस्ट्री • सर्कल रेट • क्षेत्रफल कैलकुलेटर',
+                              style: TextStyle(fontSize: 13, color: p.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                _section(context, 'भूलेख (Khatauni)', [
+                  _MenuEntry(
+                    'खतौनी देखें',
+                    'गाटा / खाता / नाम या पूरा ग्राम',
+                    Icons.receipt_long_rounded,
+                    () => _open(context, const KhatauniScreen()),
+                  ),
+                  _MenuEntry(
+                    'पिछली देखी गई खतौनी',
+                    'आखिरी खोला गया जिला/ग्राम तुरंत खोलें',
+                    Icons.history_rounded,
+                    () => _open(context, const KhatauniScreen(openRecent: true)),
+                  ),
+                  _MenuEntry(
+                    'भू-नक्शा (गाटा नक्शा)',
+                    'लाइव प्लॉट नक्शा इमेज व विवरण',
+                    Icons.map_rounded,
+                    () => _open(context, const NakshaScreen()),
+                  ),
+                ]),
+                const SizedBox(height: 18),
+                _section(context, 'वाद देखें (RCCMS Revenue Court)', [
+                  _MenuEntry(
+                    'वाद संख्या द्वारा',
+                    'कंप्यूटरीकृत वाद संख्या से खोजें',
+                    Icons.gavel_rounded,
+                    () => _open(context, const VaadScreen(initialMode: VaadApi.modeCase)),
+                  ),
+                  _MenuEntry(
+                    'गाटा द्वारा वाद',
+                    'जिला → तहसील → परगना → ग्राम → गाटा',
+                    Icons.grid_view_rounded,
+                    () => _open(context, const VaadScreen(initialMode: VaadApi.modeGata)),
+                  ),
+                  _MenuEntry(
+                    'नाम द्वारा (वादी/प्रतिवादी)',
+                    'मण्डल/जनपद/तहसील न्यायालय में खोजें',
+                    Icons.person_search_rounded,
+                    () => _open(context, const VaadScreen(initialMode: VaadApi.modeParty)),
+                  ),
+                ]),
+                const SizedBox(height: 18),
+                _section(context, 'रजिस्ट्री, सर्कल रेट व अन्य सेवाएं', [
+                  _MenuEntry(
+                    'जमीन की रजिस्ट्री',
+                    'IGRSUP इंडेक्स खोज (कैप्चा सहित)',
+                    Icons.description_rounded,
+                    () => _open(context, const RegistryScreen()),
+                  ),
+                  _MenuEntry(
+                    'मूल्यांकन सूची (सर्कल रेट)',
+                    'IGRSUP सर्कल रेट PDF डाउनलोड करें',
+                    Icons.picture_as_pdf_rounded,
+                    () => _open(context, const CircleRateScreen()),
+                  ),
+                  _MenuEntry(
+                    'आय/जाति/निवास Status',
+                    'eDistrict आवेदन स्थिति (SRN से)',
+                    Icons.verified_user_rounded,
+                    () => _open(context, const EdistrictStatusScreen()),
+                  ),
+                  _MenuEntry(
+                    'राजस्व अधिकारी संपर्क',
+                    'जिले की NIC डायरेक्टरी व हेल्पलाइन',
+                    Icons.contact_phone_rounded,
+                    () => _open(context, const OfficerContactsScreen()),
+                  ),
+                  _MenuEntry(
+                    'क्षेत्रफल कैलकुलेटर',
+                    'हेक्टेयर ↔ वर्ग मी. / एकड़ / बीघा / बिस्वा',
+                    Icons.calculate_rounded,
+                    () => _open(context, const ToolsScreen()),
+                  ),
+                  _MenuEntry(
+                    'सेटिंग / 8 थीम्स',
+                    'Liquid Glass थीम व कैश मैनेजमेंट',
+                    Icons.palette_rounded,
+                    () => _open(context, const SettingsScreen()),
+                  ),
+                ]),
+                const SizedBox(height: 22),
+                Center(
+                  child: Text(
+                    'अनऑफिशियल ऐप • स्रोत: upbhulekh.gov.in, igrsup.gov.in, vaad.up.gov.in, upbhunaksha.gov.in',
+                    style: TextStyle(fontSize: 12, color: p.textSecondary),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _section(BuildContext context, String heading, List<_MenuEntry> items) {
+    final p = ThemeScope.paletteOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(
+            heading,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: p.accent,
+            ),
+          ),
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cols = constraints.maxWidth >= 780
+                ? 3
+                : constraints.maxWidth >= 480
+                    ? 2
+                    : 1;
+            const spacing = 12.0;
+            final cardWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: items.map((e) {
+                return SizedBox(
+                  width: cardWidth,
+                  child: GlassCard(
+                    onTap: e.onTap,
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            color: p.accent.withOpacity(0.14),
                           ),
-                        ],
+                          child: Icon(e.icon, color: p.accent, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                e.title,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                e.subtitle,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: p.textSecondary,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
         ),
-      ),
-    );
-  }
-
-  Widget _buildMenuGrid() {
-    final items = [
-      _menuItem('खतौनी', Icons.receipt, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KhatauniScreen()))),
-      _menuItem('रजिस्ट्री', Icons.description, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegistryScreen()))),
-      _menuItem('वाद', Icons.gavel, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VaadScreen()))),
-      _menuItem('नक्शा', Icons.map, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NakshaScreen()))),
-      _menuItem('सेटिंग्स', Icons.settings, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-    ];
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        childAspectRatio: 1.6,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-      ),
-      itemCount: items.length,
-      itemBuilder: (_, i) => items[i],
-    );
-  }
-
-  Widget _menuItem(String title, IconData icon, VoidCallback onTap) {
-    return Card(
-      elevation: 2,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 36, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

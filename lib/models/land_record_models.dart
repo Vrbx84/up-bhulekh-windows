@@ -1,148 +1,320 @@
-/// डेटा मॉडल्स — Android ऐप के डेटा मॉडल्स का विंडोज वर्ज़न
+/// Data models — 1:1 Dart port of Vrbx84/up-bhulekh Android data models.
 
 class District {
-  final String id;
-  final String name;
-  District({required this.id, required this.name});
-  factory District.fromJson(Map<String, dynamic> json) =>
-      District(id: json['id']?.toString() ?? '', name: json['name'] ?? '');
+  final String code;
+  final String hindi;
+  final String english;
+
+  const District(this.code, this.hindi, this.english);
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'hindi': hindi,
+        'english': english,
+      };
+
+  factory District.fromJson(Map<String, dynamic> json) => District(
+        json['code']?.toString() ?? '',
+        json['hindi']?.toString() ?? '',
+        json['english']?.toString() ?? '',
+      );
 }
 
 class Tehsil {
-  final String id;
-  final String name;
-  Tehsil({required this.id, required this.name});
-  factory Tehsil.fromJson(Map<String, dynamic> json) =>
-      Tehsil(id: json['id']?.toString() ?? '', name: json['name'] ?? '');
+  final String code;
+  final String hindi;
+  final String english;
+
+  const Tehsil(this.code, this.hindi, this.english);
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'hindi': hindi,
+        'english': english,
+      };
+
+  factory Tehsil.fromJson(Map<String, dynamic> json) => Tehsil(
+        json['code']?.toString() ?? '',
+        json['hindi']?.toString() ?? '',
+        json['english']?.toString() ?? '',
+      );
 }
 
 class Village {
-  final String id;
-  final String name;
-  Village({required this.id, required this.name});
-  factory Village.fromJson(Map<String, dynamic> json) =>
-      Village(id: json['id']?.toString() ?? '', name: json['name'] ?? '');
+  final String code;
+  final String hindi;
+  final String english;
+  final String pargana;
+
+  const Village(this.code, this.hindi, this.english, this.pargana);
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'hindi': hindi,
+        'english': english,
+        'pargana': pargana,
+      };
+
+  factory Village.fromJson(Map<String, dynamic> json) => Village(
+        json['code']?.toString() ?? '',
+        json['hindi']?.toString() ?? '',
+        json['english']?.toString() ?? '',
+        json['pargana']?.toString() ?? '',
+      );
 }
 
-class Khatedar {
+class Owner {
   final String name;
-  final String fatherName;
-  final double areaHectare;
-  final String gataNumber;
-  final String khataNumber;
-  final bool isOwner;
-  Khatedar({
+  final String father;
+
+  const Owner(this.name, this.father);
+}
+
+class RecordRow {
+  final String? name;
+  final String? father;
+  final String khata;
+  final String khasra;
+  final String area;
+  final String uniqueCode;
+
+  const RecordRow({
     required this.name,
-    required this.fatherName,
-    required this.areaHectare,
-    required this.gataNumber,
-    required this.khataNumber,
-    this.isOwner = false,
-  });
-  factory Khatedar.fromJson(Map<String, dynamic> json) => Khatedar(
-        name: json['name'] ?? '',
-        fatherName: json['father_name'] ?? '',
-        areaHectare: (json['area_hectare'] ?? 0).toDouble(),
-        gataNumber: json['gata_number'] ?? '',
-        khataNumber: json['khata_number'] ?? '',
-        isOwner: json['is_owner'] ?? false,
-      );
-}
-
-class KhatauniRecord {
-  final String villageName;
-  final List<Khatedar> khatedars;
-  final double totalAreaHectare;
-  final String? pdfUrl;
-  KhatauniRecord({
-    required this.villageName,
-    required this.khatedars,
-    required this.totalAreaHectare,
-    this.pdfUrl,
-  });
-  factory KhatauniRecord.fromJson(Map<String, dynamic> json) => KhatauniRecord(
-        villageName: json['village_name'] ?? '',
-        khatedars: (json['khatedars'] as List? ?? [])
-            .map((e) => Khatedar.fromJson(e))
-            .toList(),
-        totalAreaHectare: (json['total_area_hectare'] ?? 0).toDouble(),
-        pdfUrl: json['pdf_url'],
-      );
-}
-
-class RegistryRecord {
-  final String registrationNumber;
-  final String date;
-  final String buyerName;
-  final String sellerName;
-  final double area;
-  final String village;
-  RegistryRecord({
-    required this.registrationNumber,
-    required this.date,
-    required this.buyerName,
-    required this.sellerName,
+    required this.father,
+    required this.khata,
+    required this.khasra,
     required this.area,
-    required this.village,
+    required this.uniqueCode,
   });
-  factory RegistryRecord.fromJson(Map<String, dynamic> json) => RegistryRecord(
-        registrationNumber: json['registration_number'] ?? '',
-        date: json['date'] ?? '',
-        buyerName: json['buyer_name'] ?? '',
-        sellerName: json['seller_name'] ?? '',
-        area: (json['area'] ?? 0).toDouble(),
-        village: json['village'] ?? '',
+}
+
+class RorOwner {
+  final String name;
+  final String father;
+  final String address;
+  final String share;
+  final String hissa;
+  final String caste;
+  final String aadhar;
+  final String pan;
+  final String dob;
+
+  const RorOwner({
+    required this.name,
+    required this.father,
+    required this.address,
+    required this.share,
+    required this.hissa,
+    this.caste = '',
+    this.aadhar = '',
+    this.pan = '',
+    this.dob = '',
+  });
+}
+
+class RorKhasra {
+  final String khasra;
+  final String area;
+  final String year;
+
+  const RorKhasra({
+    required this.khasra,
+    required this.area,
+    required this.year,
+  });
+}
+
+class RorCommencement {
+  final String designation;
+  final String orderNo;
+  final String orderDate;
+  final String transferDesc;
+
+  const RorCommencement({
+    required this.designation,
+    required this.orderNo,
+    required this.orderDate,
+    required this.transferDesc,
+  });
+}
+
+class RorMutationSide {
+  final String name;
+  final String father;
+  final String address;
+  final String hissa;
+  final String orderNo;
+
+  const RorMutationSide({
+    required this.name,
+    required this.father,
+    required this.address,
+    required this.hissa,
+    required this.orderNo,
+  });
+}
+
+class RorDetail {
+  final String khata;
+  final String uniqueCode;
+  final List<MapEntry<String, String>> khasras;
+  final List<RorOwner> owners;
+  final List<String> landTypes;
+  final List<String> remarks;
+  final String revenuePayable;
+  final List<RorKhasra> khasraDetails;
+  final List<RorCommencement> commencement;
+  final List<RorMutationSide> mutationRemoved;
+  final List<RorMutationSide> mutationAdded;
+  final List<String> chargeTexts;
+  final List<String> dechargeTexts;
+  final List<String> abhyukti;
+  final List<String> oldOrders;
+  final List<String> pendingCaseTexts;
+
+  const RorDetail({
+    required this.khata,
+    required this.uniqueCode,
+    required this.khasras,
+    required this.owners,
+    required this.landTypes,
+    required this.remarks,
+    required this.revenuePayable,
+    this.khasraDetails = const [],
+    this.commencement = const [],
+    this.mutationRemoved = const [],
+    this.mutationAdded = const [],
+    this.chargeTexts = const [],
+    this.dechargeTexts = const [],
+    this.abhyukti = const [],
+    this.oldOrders = const [],
+    this.pendingCaseTexts = const [],
+  });
+
+  double get totalAreaHectare {
+    double total = 0;
+    for (final k in khasras) {
+      total += double.tryParse(k.value.trim()) ?? 0;
+    }
+    return total;
+  }
+}
+
+class SroOffice {
+  final String code;
+  final String name;
+
+  const SroOffice(this.code, this.name);
+}
+
+class IgrsVillage {
+  final String code;
+  final String name;
+
+  const IgrsVillage(this.code, this.name);
+}
+
+class RegistryRow {
+  final List<String> cells;
+
+  const RegistryRow(this.cells);
+
+  Map<String, dynamic> toJson() => {'cells': cells};
+
+  factory RegistryRow.fromJson(Map<String, dynamic> json) => RegistryRow(
+        (json['cells'] as List? ?? []).map((e) => e.toString()).toList(),
       );
 }
 
-class VaadRecord {
-  final String caseNumber;
-  final String caseType;
-  final String petitioner;
-  final String respondent;
-  final String status;
-  final String court;
-  VaadRecord({
-    required this.caseNumber,
-    required this.caseType,
-    required this.petitioner,
-    required this.respondent,
-    required this.status,
-    required this.court,
+class RateDoc {
+  final String label;
+  final String districtCode;
+  final String sroCode;
+  final String fromDate;
+  final String toDate;
+  final String url;
+
+  const RateDoc({
+    required this.label,
+    this.districtCode = '',
+    this.sroCode = '',
+    this.fromDate = '',
+    this.toDate = '',
+    this.url = '',
   });
-  factory VaadRecord.fromJson(Map<String, dynamic> json) => VaadRecord(
-        caseNumber: json['case_number'] ?? '',
-        caseType: json['case_type'] ?? '',
-        petitioner: json['petitioner'] ?? '',
-        respondent: json['respondent'] ?? '',
-        status: json['status'] ?? '',
-        court: json['court'] ?? '',
+
+  Map<String, dynamic> toJson() => {
+        'label': label,
+        'districtCode': districtCode,
+        'sroCode': sroCode,
+        'fromDate': fromDate,
+        'toDate': toDate,
+        'url': url,
+      };
+
+  factory RateDoc.fromJson(Map<String, dynamic> json) => RateDoc(
+        label: json['label']?.toString() ?? '',
+        districtCode: json['districtCode']?.toString() ?? '',
+        sroCode: json['sroCode']?.toString() ?? '',
+        fromDate: json['fromDate']?.toString() ?? '',
+        toDate: json['toDate']?.toString() ?? '',
+        url: json['url']?.toString() ?? '',
       );
 }
 
-class CircleRate {
-  final String village;
-  final double ratePerBigha;
-  final double ratePerHectare;
-  final String category;
-  CircleRate({
-    required this.village,
-    required this.ratePerBigha,
-    required this.ratePerHectare,
-    required this.category,
-  });
-  factory CircleRate.fromJson(Map<String, dynamic> json) => CircleRate(
-        village: json['village'] ?? '',
-        ratePerBigha: (json['rate_per_bigha'] ?? 0).toDouble(),
-        ratePerHectare: (json['rate_per_hectare'] ?? 0).toDouble(),
-        category: json['category'] ?? '',
-      );
+class NakshaPlace {
+  final String code;
+  final String name;
+  final String nameEn;
+
+  const NakshaPlace(this.code, this.name, this.nameEn);
 }
 
-/// क्षेत्रफल कन्वर्ज़न यूटिलिटी
+class VaadOption {
+  final String value;
+  final String label;
+  final bool selected;
+
+  const VaadOption(this.value, this.label, {this.selected = false});
+}
+
+class VaadRow {
+  final List<String> cells;
+  final String? detailUrl;
+
+  const VaadRow(this.cells, this.detailUrl);
+}
+
+class VaadResult {
+  final List<String> headers;
+  final List<VaadRow> rows;
+  final String? totalText;
+  final String? message;
+
+  const VaadResult({
+    required this.headers,
+    required this.rows,
+    this.totalText,
+    this.message,
+  });
+}
+
+class VaadDetail {
+  final List<MapEntry<String, String>> pairs;
+  final String text;
+
+  const VaadDetail(this.pairs, this.text);
+}
+
+/// Area conversion utility (UP approximate Bigha = 3.95369 per hectare).
 class AreaConverter {
-  static double hectareToSquareMeter(double hectare) => hectare * 10000;
+  static double hectareToSqMeter(double hectare) => hectare * 10000;
+  static double hectareToSqFeet(double hectare) => hectare * 107639.104;
   static double hectareToAcre(double hectare) => hectare * 2.47105;
-  static double hectareToBigha(double hectare) => hectare * 3.95369; // यूपी अनुमानित
+  static double hectareToBigha(double hectare) => hectare * 3.95369;
+  static double hectareToBiswa(double hectare) => hectare * 3.95369 * 20;
   static double bighaToHectare(double bigha) => bigha / 3.95369;
+  static double acreToHectare(double acre) => acre / 2.47105;
+  static double sqMeterToHectare(double sqm) => sqm / 10000;
+  static double sqFeetToHectare(double sqft) => sqft / 107639.104;
 }
