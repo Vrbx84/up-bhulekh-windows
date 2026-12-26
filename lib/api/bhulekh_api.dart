@@ -591,9 +591,9 @@ class BhulekhApi {
         'khataNumber': gata.trim(),
         'eDCC': districtCode,
       },
-      freshMs: _hour,
-      staleMs: _hour,
-      disk: false,
+      freshMs: 2 * _hour,
+      staleMs: 30 * _day,
+      disk: true,
     );
     return _parseRecords(text);
   }
@@ -610,9 +610,9 @@ class BhulekhApi {
         'khataNumber': khata.trim().padLeft(5, '0'),
         'districtCode': districtCode,
       },
-      freshMs: _hour,
-      staleMs: _hour,
-      disk: false,
+      freshMs: 2 * _hour,
+      staleMs: 30 * _day,
+      disk: true,
     );
     return _parseRecords(text);
   }
@@ -629,9 +629,9 @@ class BhulekhApi {
         'name': name.trim(),
         'districtCode': districtCode,
       },
-      freshMs: _hour,
-      staleMs: _hour,
-      disk: false,
+      freshMs: 2 * _hour,
+      staleMs: 30 * _day,
+      disk: true,
     );
     return _parseRecords(text);
   }
@@ -662,9 +662,9 @@ class BhulekhApi {
         'villageCode': villageCode,
         'districtCode': districtCode,
       },
-      freshMs: _hour,
-      staleMs: _hour,
-      disk: false,
+      freshMs: 2 * _hour,
+      staleMs: 30 * _day,
+      disk: true,
     );
     return _parseRecords(text);
   }
@@ -675,20 +675,35 @@ class BhulekhApi {
     required String villageCode,
     required String khata,
     required String uniqueCode,
+    bool forceRefresh = false,
   }) async {
-    final text = await _cachedCall(
-      '/ror',
-      {
+    String text;
+    if (forceRefresh) {
+      await init();
+      final fields = {
         'tehsilCode': tehsilCode,
         'villageCode': villageCode,
         'khataNumber': khata,
         'uniqueCode': uniqueCode,
         'districtCode': districtCode,
-      },
-      freshMs: _hour,
-      staleMs: _hour,
-      disk: false,
-    );
+      };
+      text = await _call('/ror', fields);
+      await _writeCache(_requestKey('/ror', fields), text, true);
+    } else {
+      text = await _cachedCall(
+        '/ror',
+        {
+          'tehsilCode': tehsilCode,
+          'villageCode': villageCode,
+          'khataNumber': khata,
+          'uniqueCode': uniqueCode,
+          'districtCode': districtCode,
+        },
+        freshMs: 2 * _hour,
+        staleMs: 30 * _day,
+        disk: true,
+      );
+    }
     final obj = jsonDecode(text) as Map<String, dynamic>;
 
     final khasras = <MapEntry<String, String>>[];

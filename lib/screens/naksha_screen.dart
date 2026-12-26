@@ -10,9 +10,21 @@ import 'package:up_bhulekh_windows/api/naksha_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 
 class NakshaScreen extends StatefulWidget {
-  const NakshaScreen({super.key});
+  final String? initialDistrictName;
+  final String? initialTehsilName;
+  final String? initialVillageName;
+  final String? initialGata;
+
+  const NakshaScreen({
+    super.key,
+    this.initialDistrictName,
+    this.initialTehsilName,
+    this.initialVillageName,
+    this.initialGata,
+  });
 
   @override
   State<NakshaScreen> createState() => _NakshaScreenState();
@@ -39,7 +51,10 @@ class _NakshaScreenState extends State<NakshaScreen> {
   @override
   void initState() {
     super.initState();
-    _loadDistricts();
+    if (widget.initialGata != null && widget.initialGata!.trim().isNotEmpty) {
+      _gataCtrl.text = widget.initialGata!.trim();
+    }
+    _loadDistricts(autoMatch: widget.initialDistrictName != null);
   }
 
   @override
@@ -48,7 +63,22 @@ class _NakshaScreenState extends State<NakshaScreen> {
     super.dispose();
   }
 
-  Future<void> _loadDistricts() async {
+  NakshaPlace? _bestMatch(List<NakshaPlace> items, String? target) {
+    final q = (target ?? '').trim();
+    if (q.isEmpty || items.isEmpty) return null;
+    NakshaPlace? best;
+    int bestScore = 0;
+    for (final it in items) {
+      final score = HindiMatcher.matchScore(q, it.name, secondary: it.nameEn);
+      if (score > bestScore) {
+        bestScore = score;
+        best = it;
+      }
+    }
+    return bestScore >= 65 ? best : null;
+  }
+
+  Future<void> _loadDistricts({bool autoMatch = false}) async {
     setState(() {
       _loading = true;
       _loadingText = 'भू-नक्शा जिला सूची लोड हो रही है...';
@@ -56,7 +86,14 @@ class _NakshaScreenState extends State<NakshaScreen> {
     });
     try {
       final list = await _session.levelValues(1, '');
-      if (mounted) setState(() => _districts = list);
+      if (!mounted) return;
+      setState(() => _districts = list);
+      if (autoMatch) {
+        final d = _bestMatch(list, widget.initialDistrictName);
+        if (d != null) {
+          await _loadTehsils(d, autoMatch: true);
+        }
+      }
     } catch (e) {
       if (mounted) setState(() => _error = 'जिला सूची नहीं मिली: $e');
     } finally {
@@ -64,7 +101,7 @@ class _NakshaScreenState extends State<NakshaScreen> {
     }
   }
 
-  Future<void> _loadTehsils(NakshaPlace d) async {
+  Future<void> _loadTehsils(NakshaPlace d, {bool autoMatch = false}) async {
     setState(() {
       _district = d;
       _tehsil = null;
@@ -77,7 +114,14 @@ class _NakshaScreenState extends State<NakshaScreen> {
     });
     try {
       final list = await _session.levelValues(2, d.code);
-      if (mounted) setState(() => _tehsils = list);
+      if (!mounted) return;
+      setState(() => _tehsils = list);
+      if (autoMatch) {
+        final t = _bestMatch(list, widget.initialTehsilName);
+        if (t != null) {
+          await _loadVillages(t, autoMatch: true);
+        }
+      }
     } catch (e) {
       if (mounted) setState(() => _error = 'तहसील सूची नहीं मिली: $e');
     } finally {
@@ -85,7 +129,7 @@ class _NakshaScreenState extends State<NakshaScreen> {
     }
   }
 
-  Future<void> _loadVillages(NakshaPlace t) async {
+  Future<void> _loadVillages(NakshaPlace t, {bool autoMatch = false}) async {
     final d = _district;
     if (d == null) return;
     setState(() {
@@ -98,7 +142,17 @@ class _NakshaScreenState extends State<NakshaScreen> {
     });
     try {
       final list = await _session.levelValues(3, '${d.code},${t.code}');
-      if (mounted) setState(() => _villages = list);
+      if (!mounted) return;
+      setState(() => _villages = list);
+      if (autoMatch) {
+        final v = _bestMatch(list, widget.initialVillageName);
+        if (v != null) {
+          setState(() => _village = v);
+          if (_gataCtrl.text.trim().isNotEmpty) {
+            await _fetchPlot();
+          }
+        }
+      }
     } catch (e) {
       if (mounted) setState(() => _error = 'ग्राम सूची नहीं मिली: $e');
     } finally {

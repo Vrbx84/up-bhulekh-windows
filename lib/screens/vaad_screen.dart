@@ -5,10 +5,27 @@ import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 
 class VaadScreen extends StatefulWidget {
   final int initialMode;
-  const VaadScreen({super.key, this.initialMode = VaadApi.modeCase});
+  final String? initialGata;
+  final String? initialPartyName;
+  final String? initialDistrictName;
+  final String? initialTehsilName;
+  final String? initialParganaName;
+  final String? initialVillageName;
+
+  const VaadScreen({
+    super.key,
+    this.initialMode = VaadApi.modeCase,
+    this.initialGata,
+    this.initialPartyName,
+    this.initialDistrictName,
+    this.initialTehsilName,
+    this.initialParganaName,
+    this.initialVillageName,
+  });
 
   @override
   State<VaadScreen> createState() => _VaadScreenState();
@@ -51,8 +68,29 @@ class _VaadScreenState extends State<VaadScreen> {
   void initState() {
     super.initState();
     _mode = widget.initialMode;
-    if (_mode == VaadApi.modeGata) _initGata();
+    if (widget.initialGata != null && widget.initialGata!.trim().isNotEmpty) {
+      _gataCtrl.text = widget.initialGata!.trim();
+    }
+    if (widget.initialPartyName != null && widget.initialPartyName!.trim().isNotEmpty) {
+      _partyCtrl.text = widget.initialPartyName!.trim();
+    }
+    if (_mode == VaadApi.modeGata) _initGata(autoMatch: widget.initialDistrictName != null);
     if (_mode == VaadApi.modeParty) _initParty();
+  }
+
+  VaadOption? _bestVaadMatch(List<VaadOption> options, String? target) {
+    final q = (target ?? '').trim();
+    if (q.isEmpty || options.isEmpty) return null;
+    VaadOption? best;
+    int bestScore = 0;
+    for (final o in options) {
+      final score = HindiMatcher.matchScore(q, o.label);
+      if (score > bestScore) {
+        bestScore = score;
+        best = o;
+      }
+    }
+    return bestScore >= 65 ? best : null;
   }
 
   @override
@@ -63,7 +101,7 @@ class _VaadScreenState extends State<VaadScreen> {
     super.dispose();
   }
 
-  Future<void> _initGata() async {
+  Future<void> _initGata({bool autoMatch = false}) async {
     if (_gDistricts.isNotEmpty) return;
     setState(() {
       _loading = true;
@@ -72,7 +110,39 @@ class _VaadScreenState extends State<VaadScreen> {
     });
     try {
       final list = await _gataSession.startGata();
-      if (mounted) setState(() => _gDistricts = list);
+      if (!mounted) return;
+      setState(() => _gDistricts = list);
+      if (autoMatch) {
+        final d = _bestVaadMatch(list, widget.initialDistrictName);
+        if (d != null) {
+          setState(() => _gDistrict = d);
+          final tehsils = await _gataSession.gataCascade(0, d.value);
+          if (!mounted) return;
+          setState(() => _gTehsils = tehsils);
+          final t = _bestVaadMatch(tehsils, widget.initialTehsilName);
+          if (t != null) {
+            setState(() => _gTehsil = t);
+            final parganas = await _gataSession.gataCascade(1, t.value);
+            if (!mounted) return;
+            setState(() => _gParganas = parganas);
+            final pg = _bestVaadMatch(parganas, widget.initialParganaName) ??
+                (parganas.length == 1 ? parganas.first : null);
+            if (pg != null) {
+              setState(() => _gPargana = pg);
+              final villages = await _gataSession.gataCascade(2, pg.value);
+              if (!mounted) return;
+              setState(() => _gVillages = villages);
+              final v = _bestVaadMatch(villages, widget.initialVillageName);
+              if (v != null) {
+                setState(() => _gVillage = v);
+                if (_gataCtrl.text.trim().isNotEmpty) {
+                  await _search();
+                }
+              }
+            }
+          }
+        }
+      }
     } catch (e) {
       if (mounted) setState(() => _error = 'जिला सूची नहीं मिली: $e');
     } finally {

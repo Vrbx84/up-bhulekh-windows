@@ -102,11 +102,13 @@ const List<GovtPortal> upGovtPortals = [
 class PortalBrowserScreen extends StatefulWidget {
   final String title;
   final String url;
+  final String? hintBanner;
 
   const PortalBrowserScreen({
     super.key,
     required this.title,
     required this.url,
+    this.hintBanner,
   });
 
   @override
@@ -210,6 +212,15 @@ class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
               tooltip: 'रीलोड',
               onPressed: () => _controller.reload(),
             ),
+            IconButton(
+              icon: Icon(Icons.print_rounded, color: p.bannerContent, size: 19),
+              tooltip: 'ओरिजिनल पेज प्रिंट / PDF सेव (Ctrl+P)',
+              onPressed: () async {
+                try {
+                  await _controller.executeScript('window.print();');
+                } catch (_) {}
+              },
+            ),
           ],
           IconButton(
             icon: Icon(Icons.open_in_new_rounded, color: p.bannerContent, size: 18),
@@ -222,6 +233,23 @@ class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
         children: [
           if (_loading)
             LinearProgressIndicator(minHeight: 2.5, color: p.accent),
+          if (widget.hintBanner != null && widget.hintBanner!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: p.accent.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: p.accent.withOpacity(0.35)),
+                ),
+                child: SelectableText(
+                  widget.hintBanner!,
+                  style: TextStyle(fontSize: 12, color: p.textPrimary, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
           if (_currentUrl.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),

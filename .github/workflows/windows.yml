@@ -54,7 +54,7 @@ jobs:
         uses: NuGet/setup-nuget@v2
 
       - name: Build Windows release
-        run: flutter build windows --release
+        run: flutter build windows --release --dart-define=APP_BUILD=${{ github.run_number }}
 
       - name: Package portable ZIP
         shell: pwsh

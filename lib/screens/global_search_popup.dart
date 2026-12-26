@@ -1,32 +1,31 @@
 /// Global Pop-up Name Search Dialog for UP Bhulekh Windows.
 ///
 /// Features:
-///  - District -> Tehsil -> Village cascade right inside the pop-up
-///    (auto-loads & persists 'recent' selection from SharedPreferences).
-///  - Bilingual English (Roman) <-> Hindi (Devanagari) fuzzy matching
-///    via [HindiMatcher] (e.g. "Asgar Ali" matches "असगर अली").
-///  - Shows FULL details right inside the pop-up (no screen navigation required):
-///      * All Khatauni khatas, gatas/khasras, areas (hectare + bigha)
-///      * Full ROR detail (all co-owners, address, share/hissa, land type,
-///        revenue payable, mortgage/charges, pending cases, remarks/orders)
-///      * Cached IGRSUP Registry matches saved inside the app
-///  - One-click PDF buttons right on each person card:
-///      * "सभी खाते PDF" (easy combined owner summary PDF)
-///      * "मूल PDF" (official portal-format landscape single khata PDF)
-///      * "ओरिजिनल वेबसाइट" (opens upbhulekh.gov.in in-app browser)
-///  - App data only (no external local folders/wiki).
+///  - District -> Tehsil -> Village cascade (auto-restores & saves 'recent').
+///  - Bilingual English (Roman) <-> Hindi (Devanagari) fuzzy matching ([HindiMatcher]).
+///  - Inline full Khatauni + ROR details (auto-expands top match — no extra navigation).
+///  - Total land summary (Hectare, Bigha, Biswa, Acre) deduplicated per khata+gata.
+///  - Direct buttons: सभी खाते PDF, मूल PDF, Print, ओरिजिनल वेबसाइट (Print/PDF + clipboard copy),
+///    नक्शा (pre-filled), वाद (pre-filled), रजिस्ट्री (pre-filled), मॉनिटर (alert snapshot),
+///    Pin/Star favorite village & owner, Excel CSV Export (UTF-8 BOM).
+///  - App data only (no external wiki/folder scan).
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
 import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
 import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
+import 'package:up_bhulekh_windows/screens/registry_screen.dart';
 import 'package:up_bhulekh_windows/screens/vaad_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/app_store.dart';
+import 'package:up_bhulekh_windows/utils/csv_export.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 import 'package:up_bhulekh_windows/utils/khatauni_pdf.dart';
 import 'package:up_bhulekh_windows/utils/windows_files.dart';
@@ -34,11 +33,19 @@ import 'package:up_bhulekh_windows/utils/windows_files.dart';
 Future<void> showGlobalSearchPopup(
   BuildContext context, {
   String initialQuery = '',
+  District? initialDistrict,
+  Tehsil? initialTehsil,
+  Village? initialVillage,
 }) {
   return showDialog<void>(
     context: context,
     barrierDismissible: true,
-    builder: (_) => GlobalSearchPopup(initialQuery: initialQuery),
+    builder: (_) => GlobalSearchPopup(
+      initialQuery: initialQuery,
+      initialDistrict: initialDistrict,
+      initialTehsil: initialTehsil,
+      initialVillage: initialVillage,
+    ),
   );
 }
 
@@ -56,7 +63,17 @@ class _OwnerMatch {
 
 class GlobalSearchPopup extends StatefulWidget {
   final String initialQuery;
-  const GlobalSearchPopup({super.key, this.initialQuery = ''});
+  final District? initialDistrict;
+  final Tehsil? initialTehsil;
+  final Village? initialVillage;
+
+  const GlobalSearchPopup({
+    super.key,
+    this.initialQuery = '',
+    this.initialDistrict,
+    this.initialTehsil,
+    this.initialVillage,
+  });
 
   @override
   State<GlobalSearchPopup> createState() => _GlobalSearchPopupState();
@@ -86,19 +103,25 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
   final Set<String> _loadingOwnerKeys = {};
   final Map<String, String> _ownerErrors = {};
 
+  Set<String> _favVillageIds = {};
+  Set<String> _favOwnerIds = {};
+  Set<String> _monitoredIds = {};
+
   bool _loadingLocation = false;
   bool _searching = false;
   String _statusText = '';
   String? _error;
+  String? _infoToast;
   bool _hasSearched = false;
-  String? _busyPdfKey;
-  File? _lastSavedPdf;
+  String? _busyKey;
+  File? _lastSavedFile;
 
   @override
   void initState() {
     super.initState();
     _queryCtrl = TextEditingController(text: widget.initialQuery);
-    _restoreRecent();
+    _loadPins();
+    _bootstrapLocation();
   }
 
   @override
@@ -108,11 +131,48 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
   }
 
   String _ownerKey(Owner o) => '${o.name}\u0001${o.father}';
+  String _favVillageId(District d, Tehsil t, Village v) => '${d.code}|${t.code}|${v.code}';
+  String _favOwnerId(Village v, Owner o) => '${v.code}|${o.name}|${o.father}';
+  String _monitorId(Village v, RecordRow r) => '${v.code}|${r.khata}|${r.uniqueCode}';
 
   bool _isNumericQuery(String q) =>
       RegExp(r'^[0-9\u0966-\u096F]+[क-हa-zA-Zमि]*$').hasMatch(q.trim());
 
-  Future<void> _restoreRecent() async {
+  Future<void> _loadPins() async {
+    final fv = await AppStore.loadFavoriteVillages();
+    final fo = await AppStore.loadFavoriteOwners();
+    final mk = await AppStore.loadMonitored();
+    if (!mounted) return;
+    setState(() {
+      _favVillageIds = fv.map((e) => e.id).toSet();
+      _favOwnerIds = fo.map((e) => e.id).toSet();
+      _monitoredIds = mk.map((e) => e.id).toSet();
+    });
+  }
+
+  Future<void> _bootstrapLocation() async {
+    if (widget.initialDistrict != null &&
+        widget.initialTehsil != null &&
+        widget.initialVillage != null) {
+      final d = widget.initialDistrict!;
+      final t = widget.initialTehsil!;
+      final v = widget.initialVillage!;
+      setState(() {
+        _district = d;
+        _tehsil = t;
+        _village = v;
+      });
+      _api.currentFasli(v.code, d.code).then((f) {
+        if (mounted) setState(() => _fasli = f);
+      });
+      _loadTehsils(d.code, keepSelection: true);
+      _loadVillages(d.code, t.code, keepSelection: true);
+      if (widget.initialQuery.trim().isNotEmpty) {
+        await _runSearch();
+      }
+      return;
+    }
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('recent');
@@ -139,7 +199,6 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
       }
     } catch (_) {}
 
-    // Even without a selected village, search cached app registry rows if query exists.
     if (widget.initialQuery.trim().isNotEmpty) {
       await _searchCachedRegistry(widget.initialQuery.trim());
     }
@@ -239,8 +298,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
           for (final item in arr) {
             if (item is! Map) continue;
             final row = RegistryRow.fromJson(Map<String, dynamic>.from(item));
-            final text = row.cells.join(' ');
-            if (HindiMatcher.matches(query, text)) {
+            if (HindiMatcher.matches(query, row.cells.join(' '))) {
               hits.add(_CachedRegistryHit(k.substring(4), row));
             }
           }
@@ -260,6 +318,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
     setState(() {
       _searching = true;
       _error = null;
+      _infoToast = null;
       _hasSearched = true;
       _ownerHits = [];
       _directRecordHits = [];
@@ -267,7 +326,6 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
       _statusText = 'खोजा जा रहा है...';
     });
 
-    // Always search app's cached registry entries immediately.
     await _searchCachedRegistry(query);
 
     final d = _district;
@@ -307,37 +365,26 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
             _searching = false;
           });
         }
-        // Auto-load full ROR detail for the first few matched numeric records.
         for (final r in combined.take(3)) {
           _loadRorForRecord(r);
         }
         return;
       }
 
-      // Name search (supports English/Roman <-> Hindi Devanagari!)
       if (_loadedOwnersVillageCode != v.code || _villageOwners.isEmpty) {
-        if (mounted) {
-          setState(() => _statusText = '${v.hindi} के सभी खातेदार लोड हो रहे हैं...');
-        }
-        final owners = await _api.allOwners(d.code, v.code);
-        _villageOwners = owners;
+        if (mounted) setState(() => _statusText = '${v.hindi} के सभी खातेदार लोड हो रहे हैं...');
+        _villageOwners = await _api.allOwners(d.code, v.code);
         _loadedOwnersVillageCode = v.code;
       }
 
-      if (mounted) {
-        setState(() => _statusText = 'नाम मिलान हो रहा है (Hindi + English)...');
-      }
-
+      if (mounted) setState(() => _statusText = 'नाम मिलान हो रहा है (Hindi + English)...');
       final scored = <_OwnerMatch>[];
       for (final o in _villageOwners) {
         final score = HindiMatcher.matchScore(query, o.name, secondary: o.father);
-        if (score > 0) {
-          scored.add(_OwnerMatch(o, score));
-        }
+        if (score > 0) scored.add(_OwnerMatch(o, score));
       }
       scored.sort((a, b) => b.score.compareTo(a.score));
 
-      // Fallback: if Hindi query returned 0 in cached master list, try portal live name API.
       if (scored.isEmpty && HindiMatcher.containsDevanagari(query)) {
         final liveRows = await _api.searchByName(d.code, v.code, query).catchError((_) => <RecordRow>[]);
         if (liveRows.isNotEmpty) {
@@ -360,12 +407,8 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
           _searching = false;
         });
       }
-
-      // Auto-expand & fetch FULL Khatauni + ROR details for the top match
-      // so details appear right on the popup without clicking inside!
       if (scored.isNotEmpty) {
-        final top = scored.first.owner;
-        _expandAndLoadOwner(top);
+        _expandAndLoadOwner(scored.first.owner);
       }
     } catch (e) {
       if (mounted) {
@@ -384,7 +427,6 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
       _ownerErrors.remove(key);
     });
     if (_ownerRowsCache.containsKey(key)) return;
-
     final d = _district;
     final t = _tehsil;
     final v = _village;
@@ -393,14 +435,11 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
     setState(() => _loadingOwnerKeys.add(key));
     try {
       final rows = await _api.ownerRecords(d.code, v.code, owner.name);
-      if (mounted) {
-        setState(() => _ownerRowsCache[key] = rows);
-      }
-      // Fetch full ROR details for each unique khata so everything shows inline.
-      final fetchedKhatas = <String>{};
+      if (mounted) setState(() => _ownerRowsCache[key] = rows);
+      final fetched = <String>{};
       for (final r in rows) {
         final rKey = '${r.khata}|${r.uniqueCode}';
-        if (!fetchedKhatas.add(rKey) || _rorCache.containsKey(rKey)) continue;
+        if (!fetched.add(rKey) || _rorCache.containsKey(rKey)) continue;
         try {
           final detail = await _api.rorDetail(
             districtCode: d.code,
@@ -409,19 +448,13 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
             khata: r.khata,
             uniqueCode: r.uniqueCode,
           );
-          if (mounted) {
-            setState(() => _rorCache[rKey] = detail);
-          }
+          if (mounted) setState(() => _rorCache[rKey] = detail);
         } catch (_) {}
       }
     } catch (e) {
-      if (mounted) {
-        setState(() => _ownerErrors[key] = 'विवरण लोड नहीं हुआ: $e');
-      }
+      if (mounted) setState(() => _ownerErrors[key] = 'विवरण लोड नहीं हुआ: $e');
     } finally {
-      if (mounted) {
-        setState(() => _loadingOwnerKeys.remove(key));
-      }
+      if (mounted) setState(() => _loadingOwnerKeys.remove(key));
     }
   }
 
@@ -444,6 +477,155 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
     } catch (_) {}
   }
 
+  double _totalAreaForRows(List<RecordRow> rows) {
+    final seen = <String>{};
+    double sum = 0;
+    for (final r in rows) {
+      if (seen.add('${r.khata}|${r.khasra}|${r.uniqueCode}')) {
+        sum += double.tryParse(r.area.trim()) ?? 0;
+      }
+    }
+    return sum;
+  }
+
+  Future<void> _togglePinVillage() async {
+    final d = _district;
+    final t = _tehsil;
+    final v = _village;
+    if (d == null || t == null || v == null) return;
+    final item = FavoriteVillage(district: d, tehsil: t, village: v);
+    final added = await AppStore.toggleFavoriteVillage(item);
+    await _loadPins();
+    if (!mounted) return;
+    setState(() => _infoToast = added ? 'ग्राम "${v.hindi}" पिन हो गया ⭐' : 'ग्राम पिन हटा दिया गया।');
+  }
+
+  Future<void> _togglePinOwner(Owner owner) async {
+    final d = _district;
+    final t = _tehsil;
+    final v = _village;
+    if (d == null || t == null || v == null) return;
+    final added = await AppStore.toggleFavoriteOwner(
+      FavoriteOwner(
+        district: d,
+        tehsil: t,
+        village: v,
+        name: owner.name,
+        father: owner.father,
+      ),
+    );
+    await _loadPins();
+    if (!mounted) return;
+    setState(() => _infoToast = added ? '"${owner.name}" पिन हो गया ⭐' : 'खातेदार पिन हटा दिया गया।');
+  }
+
+  Future<void> _toggleMonitorRecord(RecordRow r, {String ownerLabel = ''}) async {
+    final d = _district;
+    final t = _tehsil;
+    final v = _village;
+    if (d == null || t == null || v == null) return;
+    final id = _monitorId(v, r);
+    if (_monitoredIds.contains(id)) {
+      await AppStore.removeMonitored(id);
+      await _loadPins();
+      if (mounted) setState(() => _infoToast = 'खाता ${r.khata} मॉनिटर से हटाया गया।');
+      return;
+    }
+    final rKey = '${r.khata}|${r.uniqueCode}';
+    final detail = _rorCache[rKey] ??
+        await _api.rorDetail(
+          districtCode: d.code,
+          tehsilCode: t.code,
+          villageCode: v.code,
+          khata: r.khata,
+          uniqueCode: r.uniqueCode,
+        );
+    _rorCache[rKey] = detail;
+    await AppStore.addOrUpdateMonitored(
+      district: d,
+      tehsil: t,
+      village: v,
+      khata: r.khata,
+      uniqueCode: r.uniqueCode,
+      ownerLabel: ownerLabel.isNotEmpty ? ownerLabel : (r.name ?? ''),
+      detail: detail,
+    );
+    await _loadPins();
+    if (mounted) setState(() => _infoToast = 'खाता ${r.khata} बदलाव अलर्ट मॉनिटर में जुड़ गया 🔔');
+  }
+
+  Future<void> _exportVillageOwnersCsv() async {
+    final d = _district;
+    final t = _tehsil;
+    final v = _village;
+    if (d == null || t == null || v == null) {
+      setState(() => _error = 'Export के लिए पहले जिला, तहसील और ग्राम चुनें।');
+      return;
+    }
+    setState(() {
+      _busyKey = 'csv_village';
+      _error = null;
+    });
+    try {
+      if (_loadedOwnersVillageCode != v.code || _villageOwners.isEmpty) {
+        _villageOwners = await _api.allOwners(d.code, v.code);
+        _loadedOwnersVillageCode = v.code;
+      }
+      final file = await CsvExport.saveOwnersCsv(
+        district: d,
+        tehsil: t,
+        village: v,
+        owners: _villageOwners,
+      );
+      if (mounted) {
+        setState(() {
+          _lastSavedFile = file;
+          _infoToast = 'पूरे ग्राम की Excel CSV तैयार (${_villageOwners.length} खातेदार)!';
+        });
+      }
+      await openLocalFile(file.path);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'CSV Export नहीं हुआ: $e');
+    } finally {
+      if (mounted) setState(() => _busyKey = null);
+    }
+  }
+
+  Future<void> _exportOwnerCsv(Owner owner) async {
+    final d = _district;
+    final t = _tehsil;
+    final v = _village;
+    final key = _ownerKey(owner);
+    final rows = _ownerRowsCache[key];
+    if (d == null || t == null || v == null || rows == null || rows.isEmpty) return;
+    setState(() {
+      _busyKey = 'csv|$key';
+      _error = null;
+    });
+    try {
+      final file = await CsvExport.saveOwnerDetailsCsv(
+        district: d,
+        tehsil: t,
+        village: v,
+        fasli: _fasli,
+        ownerName: owner.name,
+        records: rows,
+        details: _rorCache,
+      );
+      if (mounted) {
+        setState(() {
+          _lastSavedFile = file;
+          _infoToast = '${owner.name} की Excel CSV सेव हुई!';
+        });
+      }
+      await openLocalFile(file.path);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'CSV Export त्रुटि: $e');
+    } finally {
+      if (mounted) setState(() => _busyKey = null);
+    }
+  }
+
   Future<void> _saveCombinedPdf(Owner owner) async {
     final d = _district;
     final t = _tehsil;
@@ -451,9 +633,8 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
     final key = _ownerKey(owner);
     final rows = _ownerRowsCache[key];
     if (d == null || t == null || v == null || rows == null || rows.isEmpty) return;
-
     setState(() {
-      _busyPdfKey = 'all|$key';
+      _busyKey = 'all|$key';
       _error = null;
     });
     try {
@@ -486,24 +667,23 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
         records: rows,
         details: details,
       );
-      if (mounted) setState(() => _lastSavedPdf = file);
+      if (mounted) setState(() => _lastSavedFile = file);
       await openLocalFile(file.path);
     } catch (e) {
       if (mounted) setState(() => _error = 'PDF नहीं बन सका: $e');
     } finally {
-      if (mounted) setState(() => _busyPdfKey = null);
+      if (mounted) setState(() => _busyKey = null);
     }
   }
 
-  Future<void> _saveOriginalPdf(RecordRow row) async {
+  Future<void> _saveOriginalPdf(RecordRow row, {bool forPrint = false}) async {
     final d = _district;
     final t = _tehsil;
     final v = _village;
     if (d == null || t == null || v == null) return;
     final rKey = '${row.khata}|${row.uniqueCode}';
-
     setState(() {
-      _busyPdfKey = 'orig|$rKey';
+      _busyKey = '${forPrint ? "prt" : "orig"}|$rKey';
       _error = null;
     });
     try {
@@ -524,30 +704,89 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
         record: row,
         detail: detail,
       );
-      if (mounted) setState(() => _lastSavedPdf = file);
+      if (mounted) {
+        setState(() {
+          _lastSavedFile = file;
+          _infoToast = forPrint
+              ? 'PDF खुल गया — सीधे Ctrl+P दबाकर प्रिंट करें!'
+              : 'मूल प्रारूप PDF सेव हुआ (लाइव सरकारी डेटा)।';
+        });
+      }
       await openLocalFile(file.path);
     } catch (e) {
       if (mounted) setState(() => _error = 'मूल PDF नहीं बन सका: $e');
     } finally {
-      if (mounted) setState(() => _busyPdfKey = null);
+      if (mounted) setState(() => _busyKey = null);
     }
   }
 
-  void _openOfficialWebsite() {
+  Future<void> _openOfficialWebsite({RecordRow? record}) async {
+    final parts = <String>[];
+    if (_district != null) parts.add(_district!.hindi);
+    if (_tehsil != null) parts.add(_tehsil!.hindi);
+    if (_village != null) parts.add(_village!.hindi);
+    if (record != null) {
+      parts.add('खाता ${record.khata}');
+      parts.add('गाटा ${record.khasra}');
+      await Clipboard.setData(ClipboardData(text: record.khata));
+    }
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const PortalBrowserScreen(
-          title: 'UP भूलेख (ओरिजिनल वेबसाइट)',
+        builder: (_) => PortalBrowserScreen(
+          title: 'UP भूलेख — ओरिजिनल वेबसाइट (Print/PDF)',
           url: 'https://upbhulekh.gov.in/',
+          hintBanner: parts.isEmpty
+              ? 'ओरिजिनल पोर्टल पर खोलकर प्रिंटर आइकन या Ctrl+P से ओरिजिनल PDF सेव करें।'
+              : '${parts.join(" • ")}${record != null ? " (खाता संख्या कॉपी हो गई)" : ""} — ऊपर प्रिंटर आइकन या Ctrl+P से ओरिजिनल PDF सेव करें।',
         ),
       ),
     );
   }
 
-  void _openVaadSearch() {
+  void _openNaksha(String gata) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const VaadScreen(initialMode: VaadApi.modeParty),
+        builder: (_) => NakshaScreen(
+          initialDistrictName: _district?.hindi,
+          initialTehsilName: _tehsil?.hindi,
+          initialVillageName: _village?.hindi,
+          initialGata: gata,
+        ),
+      ),
+    );
+  }
+
+  void _openVaadGata(String gata) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VaadScreen(
+          initialMode: VaadApi.modeGata,
+          initialDistrictName: _district?.hindi,
+          initialTehsilName: _tehsil?.hindi,
+          initialParganaName: _village?.pargana,
+          initialVillageName: _village?.hindi,
+          initialGata: gata,
+        ),
+      ),
+    );
+  }
+
+  void _openVaadParty(String name) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VaadScreen(
+          initialMode: VaadApi.modeParty,
+          initialPartyName: name,
+        ),
+      ),
+    );
+  }
+
+  void _openRegistry() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RegistryScreen(initialDistrict: _district),
       ),
     );
   }
@@ -556,15 +795,19 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
     final screenH = MediaQuery.of(context).size.height;
-    final maxH = (screenH * 0.88).clamp(520.0, 780.0);
+    final maxH = (screenH * 0.90).clamp(540.0, 820.0);
+    final isCurrentVillagePinned = _district != null &&
+        _tehsil != null &&
+        _village != null &&
+        _favVillageIds.contains(_favVillageId(_district!, _tehsil!, _village!));
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 940, maxHeight: maxH),
+        constraints: BoxConstraints(maxWidth: 980, maxHeight: maxH),
         child: Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             gradient: LinearGradient(
@@ -591,45 +834,47 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                       ),
                       child: Icon(Icons.manage_search_rounded, color: p.accent, size: 22),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'ग्लोबल खोज — जिला → तहसील → ग्राम → नाम',
-                            style: TextStyle(
-                              fontSize: 17.5,
-                              fontWeight: FontWeight.w700,
-                              color: p.textPrimary,
-                            ),
+                            'ग्लोबल खोज (Ctrl+K) — जिला → तहसील → ग्राम → नाम',
+                            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: p.textPrimary),
                           ),
                           Text(
-                            'Hindi या English में नाम लिखें • खतौनी, गाटा, पूरा विवरण व PDF यहीं पॉप-अप में',
-                            style: TextStyle(fontSize: 12, color: p.textSecondary),
+                            'Hindi/English मैच • पूरा ROR विवरण • नक्शा, वाद, रजिस्ट्री, मॉनिटर, Excel व PDF',
+                            style: TextStyle(fontSize: 11.5, color: p.textSecondary),
                           ),
                         ],
                       ),
                     ),
+                    if (_district != null)
+                      IconButton(
+                        icon: Icon(Icons.description_rounded, color: p.accent, size: 19),
+                        tooltip: 'रजिस्ट्री (${_district!.hindi}) खोलें',
+                        onPressed: _openRegistry,
+                      ),
                     OutlinedButton.icon(
-                      onPressed: _openOfficialWebsite,
+                      onPressed: () => _openOfficialWebsite(),
                       icon: Icon(Icons.public_rounded, size: 15, color: p.accent),
                       label: Text(
                         'ओरिजिनल वेबसाइट',
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.accent),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     IconButton(
                       icon: Icon(Icons.close_rounded, color: p.textSecondary),
-                      tooltip: 'बंद करें',
+                      tooltip: 'बंद करें (Esc)',
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-                // Cascade selector row: District -> Tehsil -> Village
+                // Location Cascade + Search
                 GlassCard(
                   radius: 16,
                   padding: const EdgeInsets.all(12),
@@ -668,9 +913,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                                   context: context,
                                   title: 'तहसील चुनें (Hindi / English)',
                                   items: _tehsils,
-                                  labelOf: (t) => t.english.isEmpty
-                                      ? t.hindi
-                                      : '${t.hindi} (${t.english})',
+                                  labelOf: (t) => t.english.isEmpty ? t.hindi : '${t.hindi} (${t.english})',
                                 );
                                 if (picked != null && _district != null) {
                                   setState(() => _tehsil = picked);
@@ -710,7 +953,6 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                               },
                             ),
                           ];
-
                           if (wide) {
                             return Row(
                               children: [
@@ -764,78 +1006,98 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                             child: FilledButton.icon(
                               onPressed: (_searching || _loadingLocation) ? null : _runSearch,
                               icon: const Icon(Icons.person_search_rounded, size: 19),
-                              label: const Text(
-                                'खोजें',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
+                              label: const Text('खोजें', style: TextStyle(fontWeight: FontWeight.w700)),
                             ),
                           ),
                         ],
                       ),
-                      if (_fasli.isNotEmpty || _loadedOwnersVillageCode.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 12,
-                          children: [
-                            if (_fasli.isNotEmpty)
-                              Text(
-                                'फसली वर्ष: $_fasli',
-                                style: TextStyle(fontSize: 11.5, color: p.accent, fontWeight: FontWeight.w600),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (_fasli.isNotEmpty)
+                            Text('फसली: $_fasli',
+                                style: TextStyle(fontSize: 11.5, color: p.accent, fontWeight: FontWeight.w600)),
+                          if (_loadedOwnersVillageCode == _village?.code && _villageOwners.isNotEmpty)
+                            Text('कैश: ${_villageOwners.length} खातेदार (ऑफ़लाइन तैयार)',
+                                style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
+                          if (_village != null) ...[
+                            TextButton.icon(
+                              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                              onPressed: _togglePinVillage,
+                              icon: Icon(
+                                isCurrentVillagePinned ? Icons.star_rounded : Icons.star_border_rounded,
+                                size: 16,
+                                color: p.accent,
                               ),
-                            if (_loadedOwnersVillageCode == _village?.code && _villageOwners.isNotEmpty)
-                              Text(
-                                'ग्राम कैश: ${_villageOwners.length} खातेदार तैयार',
-                                style: TextStyle(fontSize: 11.5, color: p.textSecondary),
+                              label: Text(
+                                isCurrentVillagePinned ? 'पिन किया हुआ' : 'ग्राम पिन करें',
+                                style: const TextStyle(fontSize: 11.5),
                               ),
+                            ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                              onPressed: _busyKey == null ? _exportVillageOwnersCsv : null,
+                              icon: const Icon(Icons.table_chart_rounded, size: 15),
+                              label: Text(
+                                _busyKey == 'csv_village' ? 'Export हो रहा...' : 'ग्राम Excel/CSV',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
                           ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ],
                   ),
                 ),
 
-                if (_lastSavedPdf != null) ...[
+                if (_infoToast != null || _lastSavedFile != null) ...[
                   const SizedBox(height: 8),
                   GlassCard(
                     radius: 12,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     child: Wrap(
                       spacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Icon(Icons.check_circle_rounded, color: p.accent, size: 17),
+                        Icon(Icons.check_circle_rounded, color: p.accent, size: 16),
                         Text(
-                          'PDF सेव हो गया: ${_lastSavedPdf!.uri.pathSegments.last}',
-                          style: TextStyle(color: p.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600),
+                          _infoToast ?? 'फ़ाइल सेव हो गई: ${_lastSavedFile!.uri.pathSegments.last}',
+                          style: TextStyle(color: p.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
                         ),
-                        TextButton.icon(
-                          onPressed: () => openLocalFile(_lastSavedPdf!.path),
-                          icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                          label: const Text('खोलें'),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => revealInFolder(_lastSavedPdf!.path),
-                          icon: const Icon(Icons.folder_open_rounded, size: 15),
-                          label: const Text('फ़ोल्डर दिखाएं'),
-                        ),
+                        if (_lastSavedFile != null) ...[
+                          TextButton.icon(
+                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                            onPressed: () => openLocalFile(_lastSavedFile!.path),
+                            icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                            label: const Text('खोलें', style: TextStyle(fontSize: 12)),
+                          ),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                            onPressed: () => revealInFolder(_lastSavedFile!.path),
+                            icon: const Icon(Icons.folder_open_rounded, size: 14),
+                            label: const Text('फ़ोल्डर', style: TextStyle(fontSize: 12)),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ],
 
                 if (_loadingLocation || _searching) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   LoadingBanner(text: _statusText.isEmpty ? 'लोड हो रहा है...' : _statusText),
                 ],
-
                 if (_error != null) ...[
                   const SizedBox(height: 8),
                   ErrorBanner(message: _error!, onRetry: _runSearch),
                 ],
 
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
 
-                // Scrollable inline results
+                // Scrollable results
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(
@@ -851,13 +1113,13 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                                       size: 46, color: p.accent.withOpacity(0.55)),
                                   const SizedBox(height: 10),
                                   Text(
-                                    'ऊपर जिला → तहसील → ग्राम चुनकर किसी का भी नाम (Hindi या English) खोजें।',
+                                    'जिला → तहसील → ग्राम चुनकर Hindi या English में नाम / गाटा / खाता खोजें।',
                                     style: TextStyle(color: p.textSecondary, fontSize: 13.5),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'जैसे: "Asgar Ali", "Ram Kumar", "Mo Moosa", "असगर अली" या गाटा "551"',
+                                    'उदाहरण: "Asgar Ali", "Mo Moosa", "असगर अली", या गाटा "551" • शॉर्टकट: Ctrl+K',
                                     style: TextStyle(color: p.textSecondary.withOpacity(0.8), fontSize: 12),
                                     textAlign: TextAlign.center,
                                   ),
@@ -865,37 +1127,23 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                               ),
                             ),
                           ),
-
-                        // Matched Owners (expanded inline with full Khatauni/ROR/PDF)
                         if (_ownerHits.isNotEmpty) ...[
                           _sectionTitle(
                             p,
-                            'खातेदार मिलान (${_ownerHits.length}) — क्लिक करते ही पूरा विवरण नीचे खुलेगा',
+                            'खातेदार मिलान (${_ownerHits.length})',
                             trailing: TextButton.icon(
-                              onPressed: _openVaadSearch,
+                              onPressed: () => _openVaadParty(_queryCtrl.text.trim()),
                               icon: const Icon(Icons.gavel_rounded, size: 15),
-                              label: const Text('वाद (RCCMS) में भी खोजें'),
+                              label: const Text('वाद (RCCMS) में नाम खोजें'),
                             ),
                           ),
                           ..._ownerHits.take(40).map((hit) => _buildOwnerCard(p, hit.owner)),
-                          if (_ownerHits.length > 40)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4, bottom: 8),
-                              child: Text(
-                                '... और ${_ownerHits.length - 40} परिणाम हैं। पिता का नाम जोड़कर और सटीक खोजें।',
-                                style: TextStyle(color: p.textSecondary, fontSize: 12),
-                              ),
-                            ),
                         ],
-
-                        // Direct Gata / Khata / Live Name hits
                         if (_directRecordHits.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           _sectionTitle(p, 'खतौनी रिकॉर्ड (${_directRecordHits.length})'),
-                          ..._directRecordHits.map((r) => _buildRecordDetailBlock(p, r, showOwnerHeader: true)),
+                          ..._directRecordHits.map((r) => _buildRecordBlock(p, r, showOwnerHeader: true)),
                         ],
-
-                        // App-cached Registry hits
                         if (_registryHits.isNotEmpty) ...[
                           const SizedBox(height: 10),
                           _sectionTitle(p, 'ऐप कैश में मिली रजिस्ट्री (${_registryHits.length})'),
@@ -913,7 +1161,6 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                                 ),
                               ),
                         ],
-
                         if (_hasSearched &&
                             !_searching &&
                             _error == null &&
@@ -925,18 +1172,11 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                             child: Center(
                               child: Column(
                                 children: [
-                                  Text(
-                                    '"${_queryCtrl.text.trim()}" से कोई रिकॉर्ड नहीं मिला।',
-                                    style: TextStyle(color: p.textPrimary, fontWeight: FontWeight.w600),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'नाम की स्पेलिंग बदलकर या सिर्फ पहला नाम डालकर कोशिश करें।',
-                                    style: TextStyle(color: p.textSecondary, fontSize: 12.5),
-                                  ),
-                                  const SizedBox(height: 10),
+                                  Text('"${_queryCtrl.text.trim()}" से कोई रिकॉर्ड नहीं मिला।',
+                                      style: TextStyle(color: p.textPrimary, fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 8),
                                   OutlinedButton.icon(
-                                    onPressed: _openVaadSearch,
+                                    onPressed: () => _openVaadParty(_queryCtrl.text.trim()),
                                     icon: const Icon(Icons.gavel_rounded, size: 16),
                                     label: const Text('वाद पोर्टल (RCCMS) में खोजें'),
                                   ),
@@ -962,10 +1202,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.accent),
-            ),
+            child: Text(text, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.accent)),
           ),
           if (trailing != null) trailing,
         ],
@@ -979,6 +1216,8 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
     final loading = _loadingOwnerKeys.contains(key);
     final rows = _ownerRowsCache[key];
     final err = _ownerErrors[key];
+    final pinned = _village != null && _favOwnerIds.contains(_favOwnerId(_village!, owner));
+    final totalHa = rows != null ? _totalAreaForRows(rows) : 0.0;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -989,13 +1228,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             InkWell(
-              onTap: () {
-                if (expanded) {
-                  setState(() => _expandedKeys.remove(key));
-                } else {
-                  _expandAndLoadOwner(owner);
-                }
-              },
+              onTap: () => expanded ? setState(() => _expandedKeys.remove(key)) : _expandAndLoadOwner(owner),
               child: Row(
                 children: [
                   Expanded(
@@ -1004,63 +1237,84 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                       children: [
                         SelectableText(
                           owner.name,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: p.textPrimary,
-                          ),
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.textPrimary),
                         ),
                         if (owner.father.isNotEmpty)
-                          Text(
-                            'पिता/पति: ${owner.father}',
-                            style: TextStyle(fontSize: 12.5, color: p.textSecondary),
-                          ),
+                          Text('पिता/पति: ${owner.father}', style: TextStyle(fontSize: 12.5, color: p.textSecondary)),
                       ],
                     ),
                   ),
-                  if (rows != null && rows.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: OutlinedButton.icon(
-                        onPressed: _busyPdfKey == null ? () => _saveCombinedPdf(owner) : null,
-                        icon: _busyPdfKey == 'all|$key'
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.picture_as_pdf_rounded,
-                                size: 16, color: Color(0xFFEF5350)),
-                        label: Text(
-                          _busyPdfKey == 'all|$key' ? 'PDF...' : 'सभी खाते PDF',
-                          style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFEF5350)),
-                        ),
-                      ),
+                  IconButton(
+                    icon: Icon(
+                      pinned ? Icons.star_rounded : Icons.star_border_rounded,
+                      color: p.accent,
+                      size: 20,
                     ),
-                  Icon(
-                    expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    color: p.accent,
+                    tooltip: pinned ? 'पिन हटाएं' : 'खातेदार पिन करें',
+                    onPressed: () => _togglePinOwner(owner),
                   ),
+                  Icon(expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: p.accent),
                 ],
               ),
             ),
+            if (rows != null && rows.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: p.accent.withOpacity(0.11),
+                  border: Border.all(color: p.accent.withOpacity(0.3)),
+                ),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'कुल भूमि (${rows.length} प्रविष्टियाँ): ${totalHa.toStringAsFixed(6)} हे. • '
+                      '${AreaConverter.hectareToBigha(totalHa).toStringAsFixed(3)} बीघा • '
+                      '${AreaConverter.hectareToBiswa(totalHa).toStringAsFixed(2)} बिस्वा • '
+                      '${AreaConverter.hectareToAcre(totalHa).toStringAsFixed(3)} एकड़',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.textPrimary),
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                      onPressed: _busyKey == null ? () => _saveCombinedPdf(owner) : null,
+                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 15, color: Color(0xFFEF5350)),
+                      label: Text(
+                        _busyKey == 'all|$key' ? 'PDF...' : 'सभी खाते PDF',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFEF5350)),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                      onPressed: _busyKey == null ? () => _exportOwnerCsv(owner) : null,
+                      icon: const Icon(Icons.table_chart_rounded, size: 15),
+                      label: Text(
+                        _busyKey == 'csv|$key' ? 'CSV...' : 'Excel/CSV',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                      onPressed: () => _openVaadParty(owner.name),
+                      icon: const Icon(Icons.gavel_rounded, size: 14),
+                      label: const Text('नाम से वाद', style: TextStyle(fontSize: 11.5)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (expanded) ...[
-              const SizedBox(height: 10),
-              Divider(height: 1, color: p.cardBorderTop.withOpacity(0.35)),
               const SizedBox(height: 10),
               if (loading && rows == null)
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
+                  padding: EdgeInsets.symmetric(vertical: 10),
                   child: Row(
                     children: [
-                      SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                      SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                       SizedBox(width: 10),
                       Text('खतौनी, गाटा व पूरा विवरण लोड हो रहा है...'),
                     ],
@@ -1070,14 +1324,8 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                 ErrorBanner(message: err, onRetry: () => _expandAndLoadOwner(owner))
               else if (rows != null && rows.isEmpty)
                 Text('कोई खाता/गाटा रिकॉर्ड नहीं मिला।', style: TextStyle(color: p.textSecondary))
-              else if (rows != null) ...[
-                Text(
-                  'कुल ${rows.length} खाता/गाटा प्रविष्टियाँ:',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.accent),
-                ),
-                const SizedBox(height: 6),
-                ...rows.map((r) => _buildRecordDetailBlock(p, r, showOwnerHeader: false)),
-              ],
+              else if (rows != null)
+                ...rows.map((r) => _buildRecordBlock(p, r, showOwnerHeader: false, ownerLabel: owner.name)),
             ],
           ],
         ),
@@ -1085,14 +1333,15 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
     );
   }
 
-  Widget _buildRecordDetailBlock(
+  Widget _buildRecordBlock(
     GlassPalette p,
     RecordRow r, {
     required bool showOwnerHeader,
+    String ownerLabel = '',
   }) {
     final rKey = '${r.khata}|${r.uniqueCode}';
     final detail = _rorCache[rKey];
-    final isPdfBusy = _busyPdfKey == 'orig|$rKey';
+    final monitored = _village != null && _monitoredIds.contains(_monitorId(_village!, r));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1105,147 +1354,140 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          if (showOwnerHeader && (r.name != null || r.father != null))
+            SelectableText(
+              '${r.name ?? ''}${r.father != null ? ' / ${r.father}' : ''}',
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.textPrimary),
+            ),
+          SelectableText(
+            'खाता: ${r.khata}  •  गाटा/खसरा: ${r.khasra}  •  क्षेत्रफल: ${r.area} हे.  •  यूनीक: ${r.uniqueCode}',
+            style: TextStyle(fontSize: 13.2, fontWeight: FontWeight.w700, color: p.textPrimary),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (showOwnerHeader && (r.name != null || r.father != null))
-                      SelectableText(
-                        '${r.name ?? ''}${r.father != null ? ' / ${r.father}' : ''}',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: p.textPrimary,
-                        ),
-                      ),
-                    SelectableText(
-                      'खाता: ${r.khata}  •  गाटा/खसरा: ${r.khasra}  •  क्षेत्रफल: ${r.area} हे.',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: p.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      'यूनीक कोड: ${r.uniqueCode}',
-                      style: TextStyle(fontSize: 11.5, color: p.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
               OutlinedButton.icon(
-                onPressed: _busyPdfKey == null ? () => _saveOriginalPdf(r) : null,
-                icon: isPdfBusy
-                    ? const SizedBox(
-                        width: 13,
-                        height: 13,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.picture_as_pdf_rounded,
-                        size: 15, color: Color(0xFFEF5350)),
+                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: _busyKey == null ? () => _saveOriginalPdf(r) : null,
+                icon: const Icon(Icons.picture_as_pdf_rounded, size: 14, color: Color(0xFFEF5350)),
                 label: Text(
-                  isPdfBusy ? 'बन रहा...' : 'मूल PDF',
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFEF5350)),
+                  _busyKey == 'orig|$rKey' ? 'PDF...' : 'मूल PDF',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFEF5350)),
                 ),
               ),
-              const SizedBox(width: 6),
-              IconButton(
-                icon: Icon(Icons.public_rounded, size: 18, color: p.accent),
-                tooltip: 'ओरिजिनल वेबसाइट (upbhulekh.gov.in) पर खोलें',
-                onPressed: _openOfficialWebsite,
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: _busyKey == null ? () => _saveOriginalPdf(r, forPrint: true) : null,
+                icon: const Icon(Icons.print_rounded, size: 14),
+                label: const Text('प्रिंट', style: TextStyle(fontSize: 11.5)),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: () => _openOfficialWebsite(record: r),
+                icon: Icon(Icons.public_rounded, size: 14, color: p.accent),
+                label: Text('ओरिजिनल पोर्टल', style: TextStyle(fontSize: 11.5, color: p.accent)),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: () => _openNaksha(r.khasra),
+                icon: const Icon(Icons.map_rounded, size: 14),
+                label: const Text('नक्शा देखें', style: TextStyle(fontSize: 11.5)),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: () => _openVaadGata(r.khasra),
+                icon: const Icon(Icons.gavel_rounded, size: 14),
+                label: const Text('गाटा वाद', style: TextStyle(fontSize: 11.5)),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: () => _toggleMonitorRecord(r, ownerLabel: ownerLabel),
+                icon: Icon(
+                  monitored ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+                  size: 14,
+                  color: monitored ? const Color(0xFFFFB74D) : p.textSecondary,
+                ),
+                label: Text(
+                  monitored ? 'मॉनिटर चालू' : 'मॉनिटर',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
               ),
             ],
           ),
           if (detail == null) ...[
             const SizedBox(height: 6),
             TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
               onPressed: () => _loadRorForRecord(r),
-              icon: const Icon(Icons.article_rounded, size: 15),
-              label: const Text('पूरा ROR विवरण लोड करें'),
+              icon: const Icon(Icons.article_rounded, size: 14),
+              label: const Text('पूरा ROR विवरण लोड करें', style: TextStyle(fontSize: 12)),
             ),
           ] else ...[
             const SizedBox(height: 8),
             Text(
-              'कुल क्षेत्रफल: ${detail.totalAreaHectare.toStringAsFixed(6)} हे. '
-              '(लगभग ${AreaConverter.hectareToBigha(detail.totalAreaHectare).toStringAsFixed(3)} बीघा)'
+              'खाता कुल: ${detail.totalAreaHectare.toStringAsFixed(6)} हे. '
+              '(${AreaConverter.hectareToBigha(detail.totalAreaHectare).toStringAsFixed(3)} बीघा)'
               '${detail.revenuePayable.isNotEmpty ? " • भू-राजस्व: ₹${detail.revenuePayable}" : ""}',
               style: TextStyle(fontSize: 12, color: p.accent, fontWeight: FontWeight.w600),
             ),
             if (detail.landTypes.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: SelectableText(
-                  'श्रेणी: ${detail.landTypes.join(' | ')}',
-                  style: TextStyle(fontSize: 12, color: p.textSecondary),
-                ),
-              ),
+              SelectableText('श्रेणी: ${detail.landTypes.join(' | ')}',
+                  style: TextStyle(fontSize: 11.8, color: p.textSecondary)),
             if (detail.khasraDetails.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text('सभी गाटा / खसरा (${detail.khasraDetails.length}):',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.textPrimary)),
+              const SizedBox(height: 5),
+              Text('गाटा / खसरा (${detail.khasraDetails.length}):',
+                  style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: p.textPrimary)),
               Wrap(
                 spacing: 8,
-                runSpacing: 4,
+                runSpacing: 3,
                 children: detail.khasraDetails
-                    .map(
-                      (k) => SelectableText(
-                        '• ${k.khasra} (${k.area} हे.${k.year.isEmpty ? '' : ', ${k.year}'})',
-                        style: TextStyle(fontSize: 11.5, color: p.textSecondary),
-                      ),
-                    )
+                    .map((k) => SelectableText(
+                          '• ${k.khasra} (${k.area} हे.${k.year.isEmpty ? '' : ', ${k.year}'})',
+                          style: TextStyle(fontSize: 11.5, color: p.textSecondary),
+                        ))
                     .toList(),
               ),
             ],
             if (detail.owners.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text('खातेदार / सह-खातेदार (${detail.owners.length}):',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.textPrimary)),
-              ...detail.owners.take(10).map(
-                    (o) => SelectableText(
-                      '• ${o.name} / ${o.father}'
-                      '${o.address.isNotEmpty ? ' • ${o.address}' : ''}'
-                      '${o.hissa.isNotEmpty ? ' • हिस्सा: ${o.hissa} हे.' : ''}'
-                      '${o.share.isNotEmpty && o.share != '-' ? ' • अंश: ${o.share}' : ''}',
-                      style: TextStyle(fontSize: 11.5, color: p.textSecondary),
-                    ),
-                  ),
+              const SizedBox(height: 5),
+              Text('सह-खातेदार (${detail.owners.length}):',
+                  style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: p.textPrimary)),
+              ...detail.owners.take(10).map((o) => SelectableText(
+                    '• ${o.name} / ${o.father}'
+                    '${o.address.isNotEmpty ? ' • ${o.address}' : ''}'
+                    '${o.hissa.isNotEmpty ? ' • हिस्सा: ${o.hissa} हे.' : ''}'
+                    '${o.share.isNotEmpty && o.share != '-' ? ' • अंश: ${o.share}' : ''}',
+                    style: TextStyle(fontSize: 11.5, color: p.textSecondary),
+                  )),
               if (detail.owners.length > 10)
-                Text(
-                  '... और ${detail.owners.length - 10} खातेदार (पूरा मूल PDF में देखें)',
-                  style: TextStyle(fontSize: 11, color: p.accent),
-                ),
+                Text('... और ${detail.owners.length - 10} खातेदार (मूल PDF में देखें)',
+                    style: TextStyle(fontSize: 11, color: p.accent)),
             ],
             if (detail.chargeTexts.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               Text('बंधक / भार (18.1):',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.accent)),
-              ...detail.chargeTexts
-                  .map((t) => SelectableText('• $t', style: TextStyle(fontSize: 11.5, color: p.textSecondary))),
+                  style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: p.accent)),
+              ...detail.chargeTexts.map((t) =>
+                  SelectableText('• $t', style: TextStyle(fontSize: 11.5, color: p.textSecondary))),
             ],
             if (detail.pendingCaseTexts.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               Text('विचाराधीन वाद (17):',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.accent)),
-              ...detail.pendingCaseTexts
-                  .map((t) => SelectableText('• $t', style: TextStyle(fontSize: 11.5, color: p.textSecondary))),
+                  style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: p.accent)),
+              ...detail.pendingCaseTexts.map((t) =>
+                  SelectableText('• $t', style: TextStyle(fontSize: 11.5, color: p.textSecondary))),
             ],
             if (detail.remarks.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               Text('टिप्पणी / आदेश (${detail.remarks.length}):',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.textPrimary)),
-              ...detail.remarks.take(6).map(
-                    (t) => SelectableText('• $t', style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
-                  ),
+                  style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: p.textPrimary)),
+              ...detail.remarks.take(6).map((t) =>
+                  SelectableText('• $t', style: TextStyle(fontSize: 11.5, color: p.textSecondary))),
               if (detail.remarks.length > 6)
-                Text(
-                  '... और ${detail.remarks.length - 6} आदेश (पूरा मूल PDF में देखें)',
-                  style: TextStyle(fontSize: 11, color: p.accent),
-                ),
+                Text('... और ${detail.remarks.length - 6} आदेश (मूल PDF में देखें)',
+                    style: TextStyle(fontSize: 11, color: p.accent)),
             ],
           ],
         ],

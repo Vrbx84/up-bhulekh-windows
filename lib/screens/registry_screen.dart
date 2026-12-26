@@ -24,7 +24,8 @@ const _registryLabels = [
 ];
 
 class RegistryScreen extends StatefulWidget {
-  const RegistryScreen({super.key});
+  final District? initialDistrict;
+  const RegistryScreen({super.key, this.initialDistrict});
 
   @override
   State<RegistryScreen> createState() => _RegistryScreenState();
@@ -48,6 +49,17 @@ class _RegistryScreenState extends State<RegistryScreen> {
   String _loadingText = 'लोड हो रहा है...';
   String? _error;
   bool _fromCache = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final d = widget.initialDistrict;
+    if (d != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadSros(d);
+      });
+    }
+  }
 
   @override
   void dispose() {

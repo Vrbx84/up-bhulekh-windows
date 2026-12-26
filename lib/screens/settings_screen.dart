@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/app_store.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -13,6 +15,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   String? _status;
+  bool _checkingUpdate = false;
+  UpdateInfo? _update;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         leading: Icon(Icons.info_outline_rounded, color: p.accent),
                         title: Text('वर्ज़न', style: TextStyle(color: p.textPrimary)),
                         subtitle: Text(
-                          '1.1.0 (Android Vrbx84/up-bhulekh से पोर्ट किया गया)',
+                          '1.1.$kCurrentAppBuild (Android Vrbx84/up-bhulekh से पोर्ट किया गया)',
                           style: TextStyle(color: p.textSecondary, fontSize: 12),
                         ),
                       ),
@@ -130,14 +134,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await BhulekhApi.instance.clearCache();
-                          setState(() => _status = 'API कैश व JWT साफ़ कर दिया गया।');
-                        },
-                        icon: const Icon(Icons.delete_sweep_rounded),
-                        label: const Text('API कैश साफ़ करें'),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              await BhulekhApi.instance.clearCache();
+                              setState(() => _status = 'API कैश व JWT साफ़ कर दिया गया।');
+                            },
+                            icon: const Icon(Icons.delete_sweep_rounded),
+                            label: const Text('API कैश साफ़ करें'),
+                          ),
+                          FilledButton.icon(
+                            onPressed: _checkingUpdate
+                                ? null
+                                : () async {
+                                    setState(() {
+                                      _checkingUpdate = true;
+                                      _status = 'GitHub से नया वर्ज़न चेक हो रहा है...';
+                                    });
+                                    final info = await AppStore.checkForAppUpdate();
+                                    if (!mounted) return;
+                                    setState(() {
+                                      _checkingUpdate = false;
+                                      _update = info;
+                                      if (info == null) {
+                                        _status = 'अपडेट चेक नहीं हो सका (इंटरनेट जांचें)।';
+                                      } else if (info.isNewer) {
+                                        _status = 'नया अपडेट उपलब्ध है: ${info.tagName}!';
+                                      } else {
+                                        _status = 'आप पहले से नवीनतम वर्ज़न (v$kCurrentAppBuild) पर हैं।';
+                                      }
+                                    });
+                                  },
+                            icon: _checkingUpdate
+                                ? const SizedBox(
+                                    width: 15,
+                                    height: 15,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.system_update_rounded, size: 18),
+                            label: const Text('अपडेट चेक करें'),
+                          ),
+                        ],
                       ),
+                      if (_update != null && _update!.isNewer) ...[
+                        const SizedBox(height: 10),
+                        TextButton.icon(
+                          onPressed: () {
+                            final url = _update!.setupDownloadUrl ?? _update!.releaseUrl;
+                            launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                          },
+                          icon: const Icon(Icons.download_rounded),
+                          label: Text('${_update!.tagName} Setup (.exe) डाउनलोड करें'),
+                        ),
+                      ],
                       if (_status != null) ...[
                         const SizedBox(height: 8),
                         Text(_status!, style: TextStyle(color: p.accent, fontSize: 13)),
