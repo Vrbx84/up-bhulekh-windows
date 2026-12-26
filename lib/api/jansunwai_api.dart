@@ -7,9 +7,16 @@
 ///  4. GET /fullCompDetailsOfUser?complanitcode=<14>&iemail=&mob=<10>&randomkey=<k>&captcha=<6>&comtype=0
 ///     -> full complaint status HTML report
 /// (Note: exact portal parameter spellings `capthca` and `complanitcode` are preserved!)
+///
+/// TLS note: jansunwai.up.nic.in uses Sectigo Public Server Authentication CA DV R36
+/// chained to Root R46, which may be missing from Flutter 3.22's bundled 2024 root store.
+/// We load the official public Sectigo R46 + DV R36 PEM bundle from assets/sectigo_r46.pem
+/// into a dedicated SecurityContext (strict TLS stays fully enabled).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
 
 class JansunwaiResult {
   final List<MapEntry<String, String>> pairs;
@@ -29,6 +36,19 @@ class JansunwaiSession {
 
   final Map<String, String> _cookies = {};
   String _randomKey = '';
+  SecurityContext? _securityContext;
+
+  Future<SecurityContext> _getSecurityContext() async {
+    final existing = _securityContext;
+    if (existing != null) return existing;
+    final ctx = SecurityContext(withTrustedRoots: true);
+    try {
+      final pem = await rootBundle.load('assets/sectigo_r46.pem');
+      ctx.setTrustedCertificatesBytes(pem.buffer.asUint8List());
+    } catch (_) {}
+    _securityContext = ctx;
+    return ctx;
+  }
 
   void _saveCookies(List<Cookie> list) {
     for (final c in list) {
@@ -39,28 +59,44 @@ class JansunwaiSession {
   String _cookieHeader() =>
       _cookies.entries.map((e) => '${e.key}=${e.value}').join('; ');
 
-  Future<Uint8List> _getBytes(Uri uri, {String referer = trackerUrl}) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final req = await client.getUrl(uri);
-      req.headers.set(HttpHeaders.userAgentHeader, _ua);
-      req.headers.set('Referer', referer);
-      if (_cookies.isNotEmpty) {
-        req.headers.set(HttpHeaders.cookieHeader, _cookieHeader());
+  Future<Uint8List> _getBytes(
+    Uri uri, {
+    String referer = trackerUrl,
+    String accept = '*/*',
+  }) async {
+    final ctx = await _getSecurityContext();
+    Object? lastError;
+    for (int attempt = 0; attempt < 3; attempt++) {
+      final client = HttpClient(context: ctx)
+        ..connectionTimeout = const Duration(seconds: 15);
+      try {
+        final req = await client.getUrl(uri);
+        req.headers.set(HttpHeaders.userAgentHeader, _ua);
+        req.headers.set(HttpHeaders.acceptHeader, accept);
+        req.headers.set('Referer', referer);
+        if (_cookies.isNotEmpty) {
+          req.headers.set(HttpHeaders.cookieHeader, _cookieHeader());
+        }
+        final resp = await req.close().timeout(const Duration(seconds: 30));
+        _saveCookies(resp.cookies);
+        final builder = BytesBuilder(copy: false);
+        await for (final chunk in resp) {
+          builder.add(chunk);
+        }
+        if (resp.statusCode < 200 || resp.statusCode >= 300) {
+          throw StateError('HTTP ${resp.statusCode}');
+        }
+        return builder.takeBytes();
+      } catch (e) {
+        lastError = e;
+        if (attempt < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+      } finally {
+        client.close(force: true);
       }
-      final resp = await req.close().timeout(const Duration(seconds: 30));
-      _saveCookies(resp.cookies);
-      final builder = BytesBuilder(copy: false);
-      await for (final chunk in resp) {
-        builder.add(chunk);
-      }
-      if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        throw StateError('HTTP ${resp.statusCode}');
-      }
-      return builder.takeBytes();
-    } finally {
-      client.close(force: true);
     }
+    throw lastError ?? StateError('Request failed');
   }
 
   Future<String> _getText(Uri uri, {String referer = trackerUrl}) async {
@@ -89,9 +125,14 @@ class JansunwaiSession {
 
   /// Fetches a new JPEG captcha within the active session.
   Future<Uint8List> refreshCaptcha() async {
-    final bytes = await _getBytes(Uri.parse('$baseUrl/getCaptcha'));
-    if (bytes.isEmpty) {
-      throw StateError('कैप्चा इमेज खाली प्राप्त हुई।');
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final uri = Uri.parse('$baseUrl/getCaptcha?t=$ts');
+    final bytes = await _getBytes(
+      uri,
+      accept: 'image/jpeg,image/webp,image/*,*/*;q=0.8',
+    );
+    if (bytes.length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) {
+      throw StateError('कैप्चा इमेज सही रूप में नहीं मिली (${bytes.length} bytes)।');
     }
     return bytes;
   }

@@ -28,4 +28,5 @@ flutter:
   assets:
     - assets/icon.png
     - assets/isrg_root_yr.pem
+    - assets/sectigo_r46.pem
     - assets/isrg_root_yr.pem

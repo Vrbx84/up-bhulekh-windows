@@ -167,6 +167,17 @@ class _JansunwaiScreenState extends State<JansunwaiScreen> {
                                   width: 165,
                                   height: 52,
                                   fit: BoxFit.contain,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, __, ___) => SizedBox(
+                                    width: 165,
+                                    height: 52,
+                                    child: Center(
+                                      child: Text(
+                                        'कैप्चा रेंडर त्रुटि',
+                                        style: TextStyle(color: Colors.red.shade700, fontSize: 12),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             )
