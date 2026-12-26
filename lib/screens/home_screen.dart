@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
+import 'package:up_bhulekh_windows/screens/global_search_popup.dart';
 import 'package:up_bhulekh_windows/screens/jansunwai_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
 import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
@@ -12,7 +13,6 @@ import 'package:up_bhulekh_windows/screens/services_screen.dart';
 import 'package:up_bhulekh_windows/screens/settings_screen.dart';
 import 'package:up_bhulekh_windows/screens/tools_screen.dart';
 import 'package:up_bhulekh_windows/screens/vaad_screen.dart';
-import 'package:up_bhulekh_windows/screens/varasat_screen.dart';
 import 'package:up_bhulekh_windows/screens/varasat_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
@@ -26,11 +26,29 @@ class _MenuEntry {
   const _MenuEntry(this.title, this.subtitle, this.icon, this.onTap);
 }
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _globalSearchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _globalSearchCtrl.dispose();
+    super.dispose();
+  }
 
   void _open(BuildContext context, Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  void _openGlobalSearch([String? query]) {
+    final q = (query ?? _globalSearchCtrl.text).trim();
+    showGlobalSearchPopup(context, initialQuery: q);
   }
 
   @override
@@ -41,6 +59,11 @@ class HomeScreen extends StatelessWidget {
         title: 'UP भूलेख (Windows) • Unofficial',
         showBack: false,
         actions: [
+          IconButton(
+            icon: Icon(Icons.search_rounded, color: p.bannerContent, size: 21),
+            tooltip: 'ग्लोबल खोज (जिला → तहसील → ग्राम → नाम)',
+            onPressed: () => _openGlobalSearch(),
+          ),
           IconButton(
             icon: Icon(Icons.settings_rounded, color: p.bannerContent, size: 20),
             tooltip: 'सेटिंग / थीम',
@@ -56,6 +79,50 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Top Global Name Search Bar (opens Pop-up with District->Tehsil->Village->Name + PDF)
+                GlassCard(
+                  radius: 18,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _globalSearchCtrl,
+                              onSubmitted: (v) => _openGlobalSearch(v),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                prefixIcon: Icon(Icons.person_search_rounded, color: p.accent),
+                                hintText:
+                                    'नाम खोजें (Hindi / English, जैसे Asgar Ali / असगर अली) या गाटा / खाता...',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            height: 46,
+                            child: FilledButton.icon(
+                              onPressed: () => _openGlobalSearch(),
+                              icon: const Icon(Icons.search_rounded, size: 19),
+                              label: const Text(
+                                'पॉप-अप में खोजें',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'जिला → तहसील → ग्राम चुनकर नाम से खतौनी, गाटा, पूरा ROR विवरण, कैश्ड रजिस्ट्री व मूल PDF सीधे पॉप-अप में देखें।',
+                        style: TextStyle(fontSize: 11.8, color: p.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
                 GlassCard(
                   padding: const EdgeInsets.all(20),
                   child: Row(

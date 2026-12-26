@@ -12,6 +12,7 @@ import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 import 'package:up_bhulekh_windows/utils/khatauni_pdf.dart';
 import 'package:up_bhulekh_windows/utils/windows_files.dart';
 
@@ -322,13 +323,11 @@ class _KhatauniScreenState extends State<KhatauniScreen> {
   @override
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
-    final filterText = _ownerFilterCtrl.text.trim().toLowerCase();
+    final filterText = _ownerFilterCtrl.text.trim();
     final filteredOwners = filterText.isEmpty
         ? _owners
         : _owners
-            .where((o) =>
-                o.name.toLowerCase().contains(filterText) ||
-                o.father.toLowerCase().contains(filterText))
+            .where((o) => HindiMatcher.matches(filterText, o.name, secondary: o.father))
             .toList();
 
     return Scaffold(
@@ -541,7 +540,7 @@ class _KhatauniScreenState extends State<KhatauniScreen> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.filter_list_rounded),
-                      labelText: 'खातेदार या पिता के नाम से फ़िल्टर (${_owners.length})',
+                      labelText: 'खातेदार या पिता के नाम से फ़िल्टर — Hindi / English (${_owners.length})',
                     ),
                   ),
                   const SizedBox(height: 10),

@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
+import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 
 class GlassBackdrop extends StatelessWidget {
   final Widget child;
@@ -287,11 +288,11 @@ class _PickerDialogState<T> extends State<_PickerDialog<T>> {
   @override
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
-    final q = _query.trim().toLowerCase();
+    final q = _query.trim();
     final filtered = q.isEmpty
         ? widget.items
         : widget.items
-            .where((it) => widget.labelOf(it).toLowerCase().contains(q))
+            .where((it) => HindiMatcher.matches(q, widget.labelOf(it)))
             .toList();
 
     return Dialog(
