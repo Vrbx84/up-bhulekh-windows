@@ -2,7 +2,7 @@
 
 Unofficial Windows 10/11 desktop app for Uttar Pradesh land records — **Khatauni, Bhu-Naksha, Vaad (RCCMS), Registry, Circle Rate, and Area Calculator** — built with Flutter (Dart).
 
-This is a 1:1 live-API port of the Android companion app **[Vrbx84/up-bhulekh](https://github.com/Vrbx84/up-bhulekh)**, featuring **8 Liquid Glass themes** (`OBSIDIAN_DARK` default) and direct integration with official UP government portals.
+This is a 1:1 live-API port of the Android companion app **[Vrbx84/up-bhulekh](https://github.com/Vrbx84/up-bhulekh)**, featuring **8 Liquid Glass themes** (`FROST_DARK` blur glass default) and direct integration with official UP government portals.
 
 ---
 
@@ -19,14 +19,14 @@ Visit **[Latest Release](https://github.com/Vrbx84/up-bhulekh-windows/releases/l
 
 | Feature | Details |
 |---|---|
-| **Khatauni (`PublicBhuApi/api`)** | All 75 hardcoded UP districts, AES-256-CBC `/edata` guest JWT login + AES-128-CBC per-field encryption, search by Gata / Khata / Name / Full Village Owner List, recent village shortcut, opened-owner tick tracking, memory + disk cache, and `.txt` ROR export to Downloads. |
+| **Khatauni (`PublicBhuApi/api`)** | All 75 hardcoded UP districts, AES-256-CBC `/edata` guest JWT login + AES-128-CBC per-field encryption, search by Gata / Khata / Name / Full Village Owner List, instant phone-style owner & ROR popups, and **2 real Hindi-safe PDF formats**: Easy Combined Owner PDF (with Bigha/Acre conversions) & Official Landscape Portal-Format PDF, plus Saved PDFs screen. |
 | **Bhu-Naksha (`upbhunaksha.gov.in`)** | Session cookie priming, District → Tehsil → Village cascade, live plot info, base64 PNG map rendering, and Save PNG to Downloads. |
 | **Vaad / Revenue Court (`vaad.up.gov.in`)** | ASP.NET WebForms client (`__VIEWSTATE`, `__EVENTTARGET`, cookie jar, 10× truncation retry) supporting **Case Number**, **Gata**, and **Party Name (Petitioner / Respondent)** modes plus full case-detail dialog. |
 | **Property Registry (`igrsup.gov.in`)** | Pinned `JSESSIONID` session lottery retries, in-app portal captcha image, local cache fallback, and direct website fallback button. |
 | **Circle Rate (`igrsup.gov.in`)** | Captcha-backed SRO rate list lookup, local cache, and one-click PDF download & open in Downloads. |
 | **Other Services** | eDistrict (`Income/Caste/Domicile`) SRN status browser launcher, district-wise NIC Revenue Officer contact directory, and state helpline details. |
 | **Area Calculator** | Offline converter: Hectare ↔ Sq. Meter / Sq. Feet / Acre / Bigha / Biswa. |
-| **Settings & 8 Themes** | `OBSIDIAN_DARK` (default), `CRYSTAL_LIGHT`, `FROST_DARK`, `EMERALD`, `OCEAN`, `SUNSET`, `AMETHYST`, `MIDNIGHT`, plus one-click API cache clearing. |
+| **Settings & 8 Themes** | `FROST_DARK` (blur glass default), `OBSIDIAN_DARK`, `CRYSTAL_LIGHT`, `EMERALD`, `OCEAN`, `SUNSET`, `AMETHYST`, `MIDNIGHT`, plus one-click API cache clearing. |
 
 ---
 

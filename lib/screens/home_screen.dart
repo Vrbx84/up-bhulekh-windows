@@ -5,6 +5,7 @@ import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
 import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
 import 'package:up_bhulekh_windows/screens/registry_screen.dart';
+import 'package:up_bhulekh_windows/screens/saved_pdfs_screen.dart';
 import 'package:up_bhulekh_windows/screens/services_screen.dart';
 import 'package:up_bhulekh_windows/screens/settings_screen.dart';
 import 'package:up_bhulekh_windows/screens/tools_screen.dart';
@@ -151,6 +152,12 @@ class HomeScreen extends StatelessWidget {
                     'IGRSUP सर्कल रेट PDF डाउनलोड करें',
                     Icons.picture_as_pdf_rounded,
                     () => _open(context, const CircleRateScreen()),
+                  ),
+                  _MenuEntry(
+                    'सेव्ड PDF व नक्शे',
+                    'Downloads से खतौनी/सर्कल रेट PDF खोलें',
+                    Icons.folder_special_rounded,
+                    () => _open(context, const SavedPdfsScreen()),
                   ),
                   _MenuEntry(
                     'आय/जाति/निवास Status',

@@ -1,4 +1,6 @@
 /// Reusable Liquid Glass UI primitives for UP Bhulekh Windows.
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 
@@ -71,26 +73,33 @@ class GlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
-    final box = Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [p.cardTop, p.cardBottom],
-        ),
-        border: Border.all(color: p.cardBorderTop.withOpacity(0.55), width: 1),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(radius),
-          child: Padding(padding: padding, child: child),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [p.cardTop, p.cardBottom],
+            ),
+            border: Border.all(color: p.cardBorderTop.withOpacity(0.55), width: 1),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              mouseCursor: onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+              hoverColor: p.accent.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(radius),
+              child: Padding(padding: padding, child: child),
+            ),
+          ),
         ),
       ),
     );
-    return box;
   }
 }
 

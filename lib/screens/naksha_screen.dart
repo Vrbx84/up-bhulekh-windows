@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:up_bhulekh_windows/utils/windows_files.dart';
 import 'package:up_bhulekh_windows/api/naksha_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
@@ -149,10 +149,11 @@ class _NakshaScreenState extends State<NakshaScreen> {
     final bytes = _mapBytes;
     if (bytes == null) return;
     try {
-      final dir = (await getDownloadsDirectory()) ?? await getApplicationDocumentsDirectory();
+      final dir = await getSafeDownloadsDir();
       final file = File(p.join(dir.path, 'Naksha_${_village?.code ?? 'plot'}_${_gataCtrl.text.trim()}.png'));
       await file.writeAsBytes(bytes);
       if (mounted) setState(() => _savedPath = 'नक्शा सेव हुआ: ${file.path}');
+      await openLocalFile(file.path);
     } catch (e) {
       if (mounted) setState(() => _savedPath = 'सेव नहीं हुआ: $e');
     }

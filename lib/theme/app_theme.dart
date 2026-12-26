@@ -89,7 +89,7 @@ enum AppThemePreset {
     for (final p in AppThemePreset.values) {
       if (p.id == id) return p;
     }
-    return AppThemePreset.obsidianDark;
+    return AppThemePreset.frostDark;
   }
 }
 
@@ -326,7 +326,7 @@ class GlassPalette {
 }
 
 class ThemeController extends ChangeNotifier {
-  AppThemePreset _preset = AppThemePreset.obsidianDark;
+  AppThemePreset _preset = AppThemePreset.frostDark;
 
   AppThemePreset get preset => _preset;
   GlassPalette get palette => GlassPalette.of(_preset);

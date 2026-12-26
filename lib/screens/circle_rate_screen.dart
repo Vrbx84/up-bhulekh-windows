@@ -5,14 +5,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
 import 'package:up_bhulekh_windows/api/igrs_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:up_bhulekh_windows/utils/windows_files.dart';
 
 class CircleRateScreen extends StatefulWidget {
   const CircleRateScreen({super.key});
@@ -158,11 +157,11 @@ class _CircleRateScreenState extends State<CircleRateScreen> {
     });
     try {
       final res = await IgrsApi.downloadRateDoc(doc);
-      final dir = (await getDownloadsDirectory()) ?? await getApplicationDocumentsDirectory();
+      final dir = await getSafeDownloadsDir();
       final file = File(p.join(dir.path, res.value));
       await file.writeAsBytes(res.key);
       if (mounted) setState(() => _status = 'PDF सेव हुआ: ${file.path}');
-      await launchUrl(Uri.file(file.path));
+      await openLocalFile(file.path);
     } catch (e) {
       if (mounted) setState(() => _error = 'PDF डाउनलोड विफल: $e');
     } finally {
