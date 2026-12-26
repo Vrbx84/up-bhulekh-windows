@@ -7,9 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
 import 'package:up_bhulekh_windows/api/igrs_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 const _registryLabels = [
   'क्र.',
@@ -330,9 +330,13 @@ class _RegistryScreenState extends State<RegistryScreen> {
                           ),
                           const SizedBox(width: 10),
                           OutlinedButton.icon(
-                            onPressed: () => launchUrl(
-                              Uri.parse('https://igrsup.gov.in/igrsup/fehristNEWOderedGaonList'),
-                              mode: LaunchMode.externalApplication,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const PortalBrowserScreen(
+                                  title: 'IGRSUP रजिस्ट्री पोर्टल',
+                                  url: 'https://igrsup.gov.in/igrsup/fehristNEWOderedGaonList',
+                                ),
+                              ),
                             ),
                             icon: const Icon(Icons.open_in_new_rounded),
                             label: const Text('वेबसाइट'),

@@ -4,12 +4,14 @@ import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
 import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
+import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
 import 'package:up_bhulekh_windows/screens/registry_screen.dart';
 import 'package:up_bhulekh_windows/screens/saved_pdfs_screen.dart';
 import 'package:up_bhulekh_windows/screens/services_screen.dart';
 import 'package:up_bhulekh_windows/screens/settings_screen.dart';
 import 'package:up_bhulekh_windows/screens/tools_screen.dart';
 import 'package:up_bhulekh_windows/screens/vaad_screen.dart';
+import 'package:up_bhulekh_windows/screens/varasat_screen.dart';
 import 'package:up_bhulekh_windows/screens/varasat_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
@@ -132,6 +134,12 @@ class HomeScreen extends StatelessWidget {
                     Icons.person_search_rounded,
                     () => _open(context, const VaadScreen(initialMode: VaadApi.modeParty)),
                   ),
+                  _MenuEntry(
+                    'वरासत स्थिति (Native)',
+                    'RCCMS उत्तराधिकार आवेदन व वारिस/गाटा विवरण',
+                    Icons.family_restroom_rounded,
+                    () => _open(context, const VarasatScreen()),
+                  ),
                 ]),
                 const SizedBox(height: 18),
                 _section(context, 'रजिस्ट्री, सर्कल रेट व अन्य सेवाएं', [
@@ -158,6 +166,12 @@ class HomeScreen extends StatelessWidget {
                     'Downloads से खतौनी/सर्कल रेट PDF खोलें',
                     Icons.folder_special_rounded,
                     () => _open(context, const SavedPdfsScreen()),
+                  ),
+                  _MenuEntry(
+                    'सरकारी पोर्टल हब (In-App)',
+                    'PM-Kisan, राशन, बिजली, जनसुनवाई, वोटर आदि',
+                    Icons.public_rounded,
+                    () => _open(context, const PortalHubScreen()),
                   ),
                   _MenuEntry(
                     'आय/जाति/निवास Status',

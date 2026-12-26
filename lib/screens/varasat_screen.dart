@@ -1,9 +1,9 @@
 /// Native Varasat (वरासत स्थिति) screen over rccms.up.gov.in/varasat_api.
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/varasat_api.dart';
+import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class VarasatScreen extends StatefulWidget {
   const VarasatScreen({super.key});
@@ -26,10 +26,14 @@ class _VarasatScreenState extends State<VarasatScreen> {
     super.dispose();
   }
 
-  Future<void> _openPortal() async {
-    await launchUrl(
-      Uri.parse(VarasatApi.portalUrl),
-      mode: LaunchMode.externalApplication,
+  void _openPortal() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const PortalBrowserScreen(
+          title: 'वरासत पोर्टल (RCCMS)',
+          url: VarasatApi.portalUrl,
+        ),
+      ),
     );
   }
 

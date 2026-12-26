@@ -50,6 +50,9 @@ jobs:
       - name: Run widget tests
         run: flutter test
 
+      - name: Set up NuGet (for WebView2)
+        uses: NuGet/setup-nuget@v2
+
       - name: Build Windows release
         run: flutter build windows --release
 

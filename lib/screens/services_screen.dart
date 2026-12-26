@@ -2,9 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class EdistrictStatusScreen extends StatefulWidget {
   const EdistrictStatusScreen({super.key});
@@ -22,8 +22,12 @@ class _EdistrictStatusScreenState extends State<EdistrictStatusScreen> {
     super.dispose();
   }
 
-  Future<void> _openUrl(String url) async {
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  void _openUrl(String title, String url) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PortalBrowserScreen(title: title, url: url),
+      ),
+    );
   }
 
   @override
@@ -65,11 +69,12 @@ class _EdistrictStatusScreenState extends State<EdistrictStatusScreen> {
                               final encoded =
                                   Uri.encodeQueryComponent(_srnCtrl.text.trim());
                               _openUrl(
+                                'आवेदन स्थिति (eDistrict)',
                                 'https://edistrict.up.gov.in/edistrict/showStatushome.aspx?application_no=$encoded',
                               );
                             },
                       icon: const Icon(Icons.open_in_new_rounded),
-                      label: const Text('स्थिति देखें (ब्राउज़र में)'),
+                      label: const Text('स्थिति देखें (ऐप के अंदर)'),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -77,7 +82,7 @@ class _EdistrictStatusScreenState extends State<EdistrictStatusScreen> {
                     width: double.infinity,
                     height: 42,
                     child: OutlinedButton(
-                      onPressed: () => _openUrl('https://edistrict.up.gov.in/'),
+                      onPressed: () => _openUrl('ई-डिस्ट्रिक्ट पोर्टल', 'https://edistrict.up.gov.in/'),
                       child: const Text('ई-डिस्ट्रिक्ट पोर्टल खोलें'),
                     ),
                   ),
@@ -107,8 +112,12 @@ class OfficerContactsScreen extends StatefulWidget {
 class _OfficerContactsScreenState extends State<OfficerContactsScreen> {
   District? _district;
 
-  Future<void> _openUrl(String url) async {
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  void _openUrl(String title, String url) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PortalBrowserScreen(title: title, url: url),
+      ),
+    );
   }
 
   @override
@@ -152,6 +161,7 @@ class _OfficerContactsScreenState extends State<OfficerContactsScreen> {
                     onPressed: _district == null
                         ? null
                         : () => _openUrl(
+                              'अधिकारी संपर्क - ${_district!.hindi}',
                               'https://${_districtNicSlug(_district!)}.nic.in/contact-directory/',
                             ),
                     icon: const Icon(Icons.open_in_new_rounded),
