@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
+import 'package:up_bhulekh_windows/screens/jansunwai_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
 import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
 import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
@@ -166,6 +167,12 @@ class HomeScreen extends StatelessWidget {
                     'Downloads से खतौनी/सर्कल रेट PDF खोलें',
                     Icons.folder_special_rounded,
                     () => _open(context, const SavedPdfsScreen()),
+                  ),
+                  _MenuEntry(
+                    'जनसुनवाई स्थिति (Native)',
+                    'IGRS शिकायत संख्या + मोबाइल + कैप्चा से ट्रैक करें',
+                    Icons.record_voice_over_rounded,
+                    () => _open(context, const JansunwaiScreen()),
                   ),
                   _MenuEntry(
                     'सरकारी पोर्टल हब (In-App)',

@@ -46,7 +46,7 @@ const List<GovtPortal> upGovtPortals = [
   GovtPortal(
     title: 'UP बिजली बिल (UPPCL)',
     subtitle: 'बिजली बिल देखें और भुगतान करें',
-    url: 'https://www.uppclonline.com/',
+    url: 'https://uppcl.org/',
     icon: Icons.bolt_rounded,
   ),
   GovtPortal(
