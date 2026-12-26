@@ -8,10 +8,10 @@ This is a 1:1 live-API port of the Android companion app **[Vrbx84/up-bhulekh](h
 
 ## Download & Install (Windows 10/11 — 64-bit)
 
-Visit **[Latest Release (`v17`)](https://github.com/Vrbx84/up-bhulekh-windows/releases/latest)** and pick either option:
+Visit **[Latest Release](https://github.com/Vrbx84/up-bhulekh-windows/releases/latest)** and pick either option:
 
-- **Installer (Recommended):** Download **`UP-Bhulekh-Setup.exe`** (~10.2 MB) and run it. Installs cleanly with a Start Menu shortcut, optional Desktop shortcut, and Windows Uninstaller (supports per-user install without admin rights and **in-place upgrades** over older versions).
-- **Portable ZIP:** Download **`up-bhulekh-windows.zip`** (~11.7 MB), right-click → **Extract All**, and run **`up_bhulekh_windows.exe`** inside the extracted folder. *(Keep `data/` and DLLs in the same folder as the `.exe`.)*
+- **Installer (Recommended):** Download **`UP-Bhulekh-Setup.exe`** and run it. Installs cleanly with a Start Menu shortcut, optional Desktop shortcut, and Windows Uninstaller (supports per-user install without admin rights and **in-place upgrades** over older versions).
+- **Portable ZIP:** Download **`up-bhulekh-windows.zip`**, right-click → **Extract All**, and run **`up_bhulekh_windows.exe`** inside the extracted folder. *(Keep `data/` and DLLs in the same folder as the `.exe`.)*
 
 ---
 
