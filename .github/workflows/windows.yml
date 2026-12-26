@@ -53,7 +53,7 @@ jobs:
       - name: Build Windows release
         run: flutter build windows --release
 
-      - name: Zip build artifacts
+      - name: Package portable ZIP
         shell: pwsh
         run: |
           $releaseDir = "build/windows/x64/runner/Release"
@@ -67,18 +67,48 @@ jobs:
           Get-ChildItem $releaseDir
           Compress-Archive -Path "$releaseDir/*" -DestinationPath "up-bhulekh-windows.zip" -Force
 
+      - name: Build Windows Installer (.exe)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            Write-Host "Installing Inno Setup 6..."
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) {
+            $found = Get-Command iscc -ErrorAction SilentlyContinue
+            if ($found) { $iscc = $found.Source }
+            else { throw "ISCC.exe not found after Inno Setup install!" }
+          }
+          $releaseDir = Join-Path $PWD "build\windows\x64\runner\Release"
+          if (-not (Test-Path $releaseDir)) {
+            $releaseDir = Join-Path $PWD "build\windows\runner\Release"
+          }
+          & $iscc "/DMyAppVersion=1.1.${{ github.run_number }}" "/DReleaseDir=$releaseDir" "installer\up_bhulekh.iss"
+          if (-not (Test-Path "UP-Bhulekh-Setup.exe")) {
+            throw "UP-Bhulekh-Setup.exe was not generated!"
+          }
+          Get-Item "UP-Bhulekh-Setup.exe", "up-bhulekh-windows.zip" | Select-Object Name, Length
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: up-bhulekh-windows-release
-          path: up-bhulekh-windows.zip
+          path: |
+            UP-Bhulekh-Setup.exe
+            up-bhulekh-windows.zip
 
       - name: Upload release asset
         uses: softprops/action-gh-release@v2
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         with:
-          files: up-bhulekh-windows.zip
+          files: |
+            UP-Bhulekh-Setup.exe
+            up-bhulekh-windows.zip
           tag_name: v${{ github.run_number }}
           name: "Windows Build ${{ github.run_number }}"
-          body: "Automated Windows release build of UP Bhulekh (Unofficial) ported from Vrbx84/up-bhulekh."
+          body: |
+            Automated Windows release build of UP Bhulekh (Unofficial) ported from Vrbx84/up-bhulekh.
+            - **UP-Bhulekh-Setup.exe** — Installable setup wizard (Start Menu + optional Desktop shortcut + Uninstaller)
+            - **up-bhulekh-windows.zip** — Portable archive (extract all and run `up_bhulekh_windows.exe`)
           generate_release_notes: true

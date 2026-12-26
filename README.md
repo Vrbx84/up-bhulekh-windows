@@ -8,12 +8,10 @@ This is a 1:1 live-API port of the Android companion app **[Vrbx84/up-bhulekh](h
 
 ## Download & Install (Windows 10/11 — 64-bit)
 
-1. Download **`up-bhulekh-windows.zip`** from **[Latest Release](https://github.com/Vrbx84/up-bhulekh-windows/releases/latest)**.
-2. Right-click the ZIP file and select **Extract All**.
-3. Open the extracted folder and run **`up_bhulekh_windows.exe`**.
+Visit **[Latest Release](https://github.com/Vrbx84/up-bhulekh-windows/releases/latest)** and pick either option:
 
-> **Why is it a `.zip` instead of a standalone `.exe`?**
-> Flutter Windows release builds require the accompanying `data/` folder, `flutter_windows.dll`, and plugin DLLs in the same directory as `up_bhulekh_windows.exe`. Do not move the `.exe` out of its extracted folder on its own.
+- **Installer (Recommended):** Download **`UP-Bhulekh-Setup.exe`** and run it. It installs the app cleanly with a Start Menu shortcut, optional Desktop shortcut, and a proper Windows Uninstaller (no admin rights required for per-user install).
+- **Portable ZIP:** Download **`up-bhulekh-windows.zip`**, right-click → **Extract All**, and run **`up_bhulekh_windows.exe`** inside the extracted folder. *(Keep `data/` and DLLs in the same folder as the `.exe`.)*
 
 ---
 
