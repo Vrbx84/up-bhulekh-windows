@@ -5,6 +5,7 @@ import 'package:up_bhulekh_windows/screens/global_search_popup.dart';
 import 'package:up_bhulekh_windows/screens/home_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/offline_dbs.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +28,7 @@ class _UpBhulekhAppState extends State<UpBhulekhApp> {
     super.initState();
     _themeController.load();
     BhulekhApi.instance.init().then((_) => BhulekhApi.instance.warmUp());
+    OfflineDbSync.autoSyncIfNeeded();
   }
 
   @override

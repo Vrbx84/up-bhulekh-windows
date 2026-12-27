@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/mandi_api.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
+import 'package:up_bhulekh_windows/widgets/charts.dart';
 
 class MandiRateScreen extends StatefulWidget {
   const MandiRateScreen({super.key});
@@ -256,14 +258,49 @@ class _MandiRateScreenState extends State<MandiRateScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(
-                                '₹${r.modalPrice}/क्विंटल',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: p.accent,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '₹${r.modalPrice}/क्विंटल',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: p.accent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'वॉल्ट में सेव करें',
+                                    icon: Icon(Icons.bookmark_add_rounded, size: 17, color: p.accent),
+                                    onPressed: () async {
+                                      await RecordsVault.add(
+                                        category: 'mandi',
+                                        title: '${r.commodity} ₹${r.modalPrice}/क्विंटल',
+                                        subtitle: '${r.market}, ${r.district} (${r.arrivalDate})',
+                                        details: 'न्यूनतम: ₹${r.minPrice} • मॉडल: ₹${r.modalPrice} • अधिकतम: ₹${r.maxPrice}',
+                                      );
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('मंडी भाव वॉल्ट में सेव हुआ।')),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                              SizedBox(
+                                width: 150,
+                                child: MandiPriceBar(
+                                  minPrice: r.minPrice,
+                                  modalPrice: r.modalPrice,
+                                  maxPrice: r.maxPrice,
+                                  accent: p.accent,
+                                  trackColor: p.fieldBorder,
                                 ),
                               ),
+                              const SizedBox(height: 2),
                               Text(
                                 'न्यूनतम ₹${r.minPrice} • अधिकतम ₹${r.maxPrice}',
                                 style: TextStyle(fontSize: 11.5, color: p.textSecondary),

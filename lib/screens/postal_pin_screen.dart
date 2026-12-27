@@ -6,6 +6,7 @@ import 'package:up_bhulekh_windows/api/citizen_apis.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/offline_dbs.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
 
 class PostalPinScreen extends StatefulWidget {
   const PostalPinScreen({super.key});
@@ -160,6 +161,24 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
                             Text(
                               item.pincode,
                               style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.accent),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: 'वॉल्ट में सेव करें',
+                              icon: Icon(Icons.bookmark_add_rounded, size: 17, color: p.accent),
+                              onPressed: () async {
+                                await RecordsVault.add(
+                                  category: 'pin_ifsc',
+                                  title: '${item.name} (${item.pincode})',
+                                  subtitle: '${item.district}, ${item.state}',
+                                  details: 'ब्लॉक/तहसील: ${item.block} • डिवीजन: ${item.division} • ${item.deliveryStatus}',
+                                );
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('डाकघर रिकॉर्ड वॉल्ट में सेव हुआ।')),
+                                  );
+                                }
+                              },
                             ),
                           ],
                         ),

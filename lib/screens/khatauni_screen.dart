@@ -14,6 +14,7 @@ import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 import 'package:up_bhulekh_windows/utils/khatauni_pdf.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:up_bhulekh_windows/utils/windows_files.dart';
 
 class KhatauniScreen extends StatefulWidget {
@@ -1191,6 +1192,27 @@ class _RorPopupDialogState extends State<_RorPopupDialog> {
                         _pdfBusy ? 'PDF बन रहा है...' : 'मूल PDF डाउनलोड',
                         style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFEF5350)),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final det = _detail;
+                        await RecordsVault.add(
+                          category: 'khatauni',
+                          title: 'खाता ${det?.khata ?? widget.record.khata} (${widget.village.hindi})',
+                          subtitle: '${widget.district.hindi} / ${widget.tehsil.hindi}',
+                          details: det != null
+                              ? 'कुल रकबा: ${det.totalAreaHectare.toStringAsFixed(6)} हे. • खातेदार: ${det.owners.map((o) => o.name).take(5).join(", ")}'
+                              : 'गाटा: ${widget.record.khasra} • रकबा: ${widget.record.area} हे.',
+                        );
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('खतौनी रिकॉर्ड वॉल्ट में सेव हुआ।')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.bookmark_add_rounded, size: 17),
+                      label: const Text('वॉल्ट में सेव'),
                     ),
                     const Spacer(),
                     TextButton(

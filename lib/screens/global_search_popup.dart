@@ -28,6 +28,7 @@ import 'package:up_bhulekh_windows/utils/app_store.dart';
 import 'package:up_bhulekh_windows/utils/csv_export.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 import 'package:up_bhulekh_windows/utils/khatauni_pdf.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:up_bhulekh_windows/utils/windows_files.dart';
 
 Future<void> showGlobalSearchPopup(
@@ -1375,6 +1376,26 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                 onPressed: () => _openVaadGata(r.khasra),
                 icon: const Icon(Icons.gavel_rounded, size: 14),
                 label: const Text('गाटा वाद', style: TextStyle(fontSize: 11.5)),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: () async {
+                  await RecordsVault.add(
+                    category: 'khatauni',
+                    title: 'खाता ${r.khata} / गाटा ${r.khasra} (${_village?.hindi ?? ''})',
+                    subtitle: '${_district?.hindi ?? ''} / ${_tehsil?.hindi ?? ''} • $ownerLabel',
+                    details: detail != null
+                        ? 'कुल रकबा: ${detail.totalAreaHectare.toStringAsFixed(6)} हे. • खातेदार: ${detail.owners.length} • आदेश: ${detail.remarks.length}'
+                        : 'रकबा: ${r.area} हे. • यूनीक कोड: ${r.uniqueCode}',
+                  );
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('खतौनी रिकॉर्ड वॉल्ट में सेव हुआ।')),
+                    );
+                  }
+                },
+                icon: Icon(Icons.bookmark_add_rounded, size: 14, color: p.accent),
+                label: Text('वॉल्ट', style: TextStyle(fontSize: 11.5, color: p.accent)),
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),

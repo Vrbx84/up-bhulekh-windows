@@ -11,7 +11,7 @@
 
 #define MyAppName "UP Info Hub"
 #define MyAppPublisher "Vrbx84"
-#define MyAppURL "https://github.com/Vrbx84/up-bhulekh-windows"
+#define MyAppURL "https://github.com/Vrbx84/up-info-hub-windows"
 #define MyAppExeName "up_bhulekh_windows.exe"
 
 [Setup]

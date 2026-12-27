@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/citizen_apis.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
+import 'package:up_bhulekh_windows/widgets/charts.dart';
 
 class WeatherScreen extends StatefulWidget {
   const WeatherScreen({super.key});
@@ -102,9 +104,34 @@ class _WeatherScreenState extends State<WeatherScreen> {
                         style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: p.accent),
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        '${_result!.temp}°C  •  ${WeatherApi.weatherLabelHi(_result!.code)}',
-                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.textPrimary),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${_result!.temp}°C  •  ${WeatherApi.weatherLabelHi(_result!.code)}',
+                              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.textPrimary),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            tooltip: 'वॉल्ट में सेव करें',
+                            icon: const Icon(Icons.bookmark_add_rounded, size: 19),
+                            onPressed: () async {
+                              final r = _result!;
+                              await RecordsVault.add(
+                                category: 'weather',
+                                title: '${r.district.hindi} मौसम (${r.temp}°C)',
+                                subtitle: '${WeatherApi.weatherLabelHi(r.code)} • ${r.observedTime}',
+                                details:
+                                    'महसूस: ${r.feelsLike}°C • नमी: ${r.humidity}% • हवा: ${r.windKmh} km/h • वर्षा: ${r.precipitation} mm',
+                              );
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('मौसम स्नैपशॉट वॉल्ट में सेव हुआ।')),
+                                );
+                              }
+                            },
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -121,10 +148,20 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'अगले 7 दिनों का पूर्वानुमान',
+                  'अगले 7 दिनों का तापमान व बारिश ग्राफ़',
                   style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: p.accent),
                 ),
                 const SizedBox(height: 8),
+                GlassCard(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                  child: WeatherForecastChart(
+                    days: _result!.days,
+                    accent: p.accent,
+                    textColor: p.textPrimary,
+                    subTextColor: p.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 ..._result!.days.map(
                   (d) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),

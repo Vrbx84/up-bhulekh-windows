@@ -4,6 +4,7 @@ import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
+import 'package:up_bhulekh_windows/utils/offline_dbs.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -16,7 +17,17 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String? _status;
   bool _checkingUpdate = false;
+  bool _syncingDb = false;
+  String? _lastDbSync;
   UpdateInfo? _update;
+
+  @override
+  void initState() {
+    super.initState();
+    OfflineDbSync.lastUpdatedLabel().then((v) {
+      if (mounted) setState(() => _lastDbSync = v);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +43,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                GlassCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(
+                          'assets/brand_logo.png',
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'UP Info Hub (Windows)',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: p.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Full Offline Pro • वर्ज़न 1.1.$kCurrentAppBuild',
+                              style: TextStyle(fontSize: 12.5, color: p.accent, fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              _lastDbSync != null
+                                  ? 'ऑफ़लाइन DB अंतिम सिंक: $_lastDbSync'
+                                  : 'ऑफ़लाइन DB: बंडल्ड पैक (ऑटो-सिंक हर 24 घंटे)',
+                              style: TextStyle(fontSize: 11.8, color: p.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Text(
                   'Liquid Glass थीम चुनें (8 प्रीसेट)',
                   style: TextStyle(
@@ -138,6 +192,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         spacing: 10,
                         runSpacing: 8,
                         children: [
+                          OutlinedButton.icon(
+                            onPressed: _syncingDb
+                                ? null
+                                : () async {
+                                    setState(() {
+                                      _syncingDb = true;
+                                      _status = 'ऑफ़लाइन PIN/IFSC डेटाबेस ऑनलाइन सिंक हो रहा है...';
+                                    });
+                                    final msg = await OfflineDbSync.syncNow(force: true);
+                                    final ts = await OfflineDbSync.lastUpdatedLabel();
+                                    if (!mounted) return;
+                                    setState(() {
+                                      _syncingDb = false;
+                                      _lastDbSync = ts;
+                                      _status = msg;
+                                    });
+                                  },
+                            icon: _syncingDb
+                                ? const SizedBox(
+                                    width: 15,
+                                    height: 15,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.sync_rounded, size: 18),
+                            label: const Text('ऑफ़लाइन DB अपडेट करें'),
+                          ),
                           OutlinedButton.icon(
                             onPressed: () async {
                               await BhulekhApi.instance.clearCache();

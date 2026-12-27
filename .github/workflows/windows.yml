@@ -119,7 +119,7 @@ jobs:
           }
           Write-Host "Packaging from: $releaseDir"
           Get-ChildItem $releaseDir
-          Compress-Archive -Path "$releaseDir/*" -DestinationPath "up-bhulekh-windows.zip" -Force
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath "up-info-hub-windows.zip" -Force
 
       - name: Build Windows Installer (.exe)
         shell: pwsh
@@ -150,15 +150,15 @@ jobs:
           if (-not (Test-Path "UP-Bhulekh-Setup.exe")) {
             throw "UP-Bhulekh-Setup.exe was not generated!"
           }
-          Get-Item "UP-Bhulekh-Setup.exe", "up-bhulekh-windows.zip" | Select-Object Name, Length
+          Get-Item "UP-Bhulekh-Setup.exe", "up-info-hub-windows.zip" | Select-Object Name, Length
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: up-bhulekh-windows-release
+          name: up-info-hub-windows-release
           path: |
             UP-Bhulekh-Setup.exe
-            up-bhulekh-windows.zip
+            up-info-hub-windows.zip
 
       - name: Upload release asset
         uses: softprops/action-gh-release@v2
@@ -166,11 +166,11 @@ jobs:
         with:
           files: |
             UP-Bhulekh-Setup.exe
-            up-bhulekh-windows.zip
+            up-info-hub-windows.zip
           tag_name: v${{ github.run_number }}
           name: "Windows Build ${{ github.run_number }}"
           body: |
-            Automated Windows release build of UP Info Hub (Unofficial), full parity with Vrbx84/up-bhulekh Android.
-            - **UP-Bhulekh-Setup.exe** — Installable setup wizard (Start Menu + optional Desktop shortcut + Uninstaller)
-            - **up-bhulekh-windows.zip** — Portable archive (extract all and run `up_bhulekh_windows.exe`)
+            Automated Windows release build of UP Info Hub (Unofficial) — Full Offline Pro Edition.
+            - **UP-Bhulekh-Setup.exe** — Installable setup wizard (Start Menu + optional Desktop shortcut + WebView2 auto-check + Uninstaller)
+            - **up-info-hub-windows.zip** — Portable archive (extract all and run `up_bhulekh_windows.exe`)
           generate_release_notes: true

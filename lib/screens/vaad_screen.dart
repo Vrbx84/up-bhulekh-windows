@@ -5,6 +5,7 @@ import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 
 class VaadScreen extends StatefulWidget {
@@ -726,6 +727,26 @@ class _VaadDetailDialog extends StatelessWidget {
                         color: p.textPrimary,
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'वॉल्ट में सेव करें',
+                    icon: Icon(Icons.bookmark_add_rounded, color: p.accent),
+                    onPressed: () async {
+                      final summary = detail.pairs.isNotEmpty
+                          ? detail.pairs.map((e) => '${e.key}: ${e.value}').join('\n')
+                          : detail.text;
+                      await RecordsVault.add(
+                        category: 'vaad',
+                        title: detail.pairs.isNotEmpty ? detail.pairs.first.value : 'राजस्व वाद विवरण',
+                        subtitle: 'RCCMS वाद रिकॉर्ड',
+                        details: summary,
+                      );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('वाद विवरण वॉल्ट में सेव हुआ।')),
+                        );
+                      }
+                    },
                   ),
                   IconButton(
                     icon: Icon(Icons.close, color: p.textSecondary),

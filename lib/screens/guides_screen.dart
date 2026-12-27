@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/draft_pdf.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:up_bhulekh_windows/utils/up_guides_data.dart';
+import 'package:up_bhulekh_windows/utils/windows_files.dart';
 
 class GuidesScreen extends StatefulWidget {
   const GuidesScreen({super.key});
@@ -41,139 +43,214 @@ class _GuidesScreenState extends State<GuidesScreen> {
 
   void _openDetail(UpGuideItem g) {
     final p = ThemeScope.paletteOf(context);
+    final placeholders = RegExp(r'\[([^\[\]]{1,40})\]')
+        .allMatches(g.draftTemplate)
+        .map((m) => m.group(1)!)
+        .toSet()
+        .toList();
+    final fieldCtrls = {for (final key in placeholders) key: TextEditingController()};
+
+    String buildFilledText() {
+      var text = g.draftTemplate;
+      for (final entry in fieldCtrls.entries) {
+        final v = entry.value.text.trim();
+        if (v.isNotEmpty) {
+          text = text.replaceAll('[${entry.key}]', v);
+        }
+      }
+      return text;
+    }
+
     showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700, maxHeight: 720),
-          child: GlassCard(
-            radius: 20,
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) {
+          final filled = buildFilledText();
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 740, maxHeight: 760),
+              child: GlassCard(
+                radius: 20,
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            g.category,
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.accent),
-                          ),
-                          Text(
-                            g.title,
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: p.textPrimary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close_rounded, color: p.textPrimary),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const Divider(height: 18),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        Text('ज़रूरी कागज़ात (Checklist)',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.accent)),
-                        const SizedBox(height: 6),
-                        ...g.documents.map((d) => Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text('• $d', style: TextStyle(fontSize: 13, color: p.textPrimary)),
-                            )),
-                        const SizedBox(height: 14),
-                        Text('प्रक्रिया (Step-by-Step)',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.accent)),
-                        const SizedBox(height: 6),
-                        ...g.steps.asMap().entries.map((e) => Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text('${e.key + 1}. ${e.value}',
-                                  style: TextStyle(fontSize: 13, color: p.textPrimary)),
-                            )),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text('प्रार्थना-पत्र ड्राफ़्ट (कॉपी करके भरें)',
-                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.accent)),
-                            ),
-                            TextButton.icon(
-                              onPressed: () {
-                                Clipboard.setData(ClipboardData(text: g.draftTemplate));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('ड्राफ़्ट क्लिपबोर्ड पर कॉपी हो गया।')),
-                                );
-                              },
-                              icon: const Icon(Icons.copy_rounded, size: 16),
-                              label: const Text('कॉपी'),
-                            ),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                g.category,
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.accent),
+                              ),
+                              Text(
+                                g.title,
+                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: p.textPrimary),
+                              ),
+                            ],
+                          ),
                         ),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: p.fieldFill,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: p.fieldBorder),
-                          ),
-                          child: SelectableText(
-                            g.draftTemplate,
-                            style: TextStyle(fontSize: 12.8, height: 1.5, color: p.textPrimary),
-                          ),
+                        IconButton(
+                          icon: Icon(Icons.close_rounded, color: p.textPrimary),
+                          onPressed: () => Navigator.pop(ctx),
                         ),
                       ],
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: () async {
-                        await RecordsVault.add(
-                          category: 'note',
-                          title: g.title,
-                          subtitle: g.category,
-                          details: g.draftTemplate,
-                        );
-                        if (ctx.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('ड्राफ़्ट आपके सेव्ड रिकॉर्ड्स वॉल्ट में सेव हो गया।')),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.inventory_2_rounded, size: 16),
-                      label: const Text('वॉल्ट में सेव करें'),
+                    const Divider(height: 18),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('ज़रूरी कागज़ात (Checklist)',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.accent)),
+                            const SizedBox(height: 6),
+                            ...g.documents.map((d) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text('• $d', style: TextStyle(fontSize: 13, color: p.textPrimary)),
+                                )),
+                            const SizedBox(height: 14),
+                            Text('प्रक्रिया (Step-by-Step)',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.accent)),
+                            const SizedBox(height: 6),
+                            ...g.steps.asMap().entries.map((e) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text('${e.key + 1}. ${e.value}',
+                                      style: TextStyle(fontSize: 13, color: p.textPrimary)),
+                                )),
+                            if (placeholders.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              Text('फ़ॉर्म भरें (ऑटो-फ़िल ड्राफ़्ट / PDF)',
+                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.accent)),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: placeholders
+                                    .take(10)
+                                    .map((k) => SizedBox(
+                                          width: 320,
+                                          child: TextField(
+                                            controller: fieldCtrls[k],
+                                            onChanged: (_) => setD(() {}),
+                                            decoration: InputDecoration(
+                                              isDense: true,
+                                              labelText: k,
+                                            ),
+                                          ),
+                                        ))
+                                    .toList(),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text('लाइव प्रार्थना-पत्र ड्राफ़्ट',
+                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.accent)),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    Clipboard.setData(ClipboardData(text: filled));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('ड्राफ़्ट क्लिपबोर्ड पर कॉपी हो गया।')),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.copy_rounded, size: 16),
+                                  label: const Text('कॉपी'),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: p.fieldFill,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: p.fieldBorder),
+                              ),
+                              child: SelectableText(
+                                filled,
+                                style: TextStyle(fontSize: 12.8, height: 1.5, color: p.textPrimary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => PortalBrowserScreen(title: g.portalLabel, url: g.portalUrl),
-                        ));
-                      },
-                      icon: const Icon(Icons.public_rounded, size: 16),
-                      label: Text('${g.portalLabel} खोलें'),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () async {
+                            try {
+                              final f = await DraftPdfExporter.saveHindiDraftPdf(
+                                title: g.title,
+                                bodyText: filled,
+                              );
+                              await revealInFolder(f.path);
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('प्रिंटेबल PDF सेव हुई: ${f.path}')),
+                                );
+                              }
+                            } catch (e) {
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('PDF त्रुटि: $e')),
+                                );
+                              }
+                            }
+                          },
+                          icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                          label: const Text('PDF बनाएं'),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: () async {
+                            await RecordsVault.add(
+                              category: 'note',
+                              title: g.title,
+                              subtitle: g.category,
+                              details: filled,
+                            );
+                            if (ctx.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('ड्राफ़्ट आपके सेव्ड रिकॉर्ड्स वॉल्ट में सेव हो गया।')),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.inventory_2_rounded, size: 16),
+                          label: const Text('वॉल्ट में सेव करें'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => PortalBrowserScreen(title: g.portalLabel, url: g.portalUrl),
+                            ));
+                          },
+                          icon: const Icon(Icons.public_rounded, size: 16),
+                          label: Text('${g.portalLabel} खोलें'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
-    );
+    ).then((_) {
+      for (final c in fieldCtrls.values) {
+        c.dispose();
+      }
+    });
   }
 
   @override

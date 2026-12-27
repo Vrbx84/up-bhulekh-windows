@@ -379,7 +379,7 @@ class AppStore {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final req = await client.getUrl(
-        Uri.parse('https://api.github.com/repos/Vrbx84/up-bhulekh-windows/releases/latest'),
+        Uri.parse('https://api.github.com/repos/Vrbx84/up-info-hub-windows/releases/latest'),
       );
       req.headers.set(HttpHeaders.userAgentHeader, 'UPBhulekhWindows/$kCurrentAppBuild');
       req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
@@ -406,7 +406,7 @@ class AppStore {
         buildNumber: buildNum,
         tagName: tag,
         releaseUrl: map['html_url']?.toString() ??
-            'https://github.com/Vrbx84/up-bhulekh-windows/releases/latest',
+            'https://github.com/Vrbx84/up-info-hub-windows/releases/latest',
         setupDownloadUrl: setupUrl,
         zipDownloadUrl: zipUrl,
         notes: map['body']?.toString() ?? '',

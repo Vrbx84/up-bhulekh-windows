@@ -6,6 +6,7 @@ import 'package:up_bhulekh_windows/api/citizen_apis.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/offline_dbs.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
 
 class IfscScreen extends StatefulWidget {
   const IfscScreen({super.key});
@@ -169,6 +170,23 @@ class _IfscScreenState extends State<IfscScreen> {
                                 info.bank,
                                 style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: p.accent),
                               ),
+                            ),
+                            IconButton(
+                              tooltip: 'वॉल्ट में सेव करें',
+                              icon: Icon(Icons.bookmark_add_rounded, size: 18, color: p.accent),
+                              onPressed: () async {
+                                await RecordsVault.add(
+                                  category: 'pin_ifsc',
+                                  title: '${info.bank} (${info.ifsc})',
+                                  subtitle: '${info.branch} • ${info.district}, ${info.state}',
+                                  details: 'MICR: ${info.micr} • पता: ${info.address} • संपर्क: ${info.contact}',
+                                );
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('बैंक IFSC रिकॉर्ड वॉल्ट में सेव हुआ।')),
+                                  );
+                                }
+                              },
                             ),
                             IconButton(
                               tooltip: 'IFSC कॉपी करें',
