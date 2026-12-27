@@ -24,6 +24,7 @@ void main() {
     expect(find.textContaining('भूमि रिकॉर्ड'), findsOneWidget);
     expect(find.textContaining('मंडी व मौसम'), findsOneWidget);
     expect(find.textContaining('सरकारी पोर्टल'), findsOneWidget);
+    expect(find.textContaining('शिक्षा व नौकरी'), findsOneWidget);
     expect(find.textContaining('टूल्स व सेटिंग'), findsOneWidget);
     expect(find.text('Native'), findsWidgets);
     expect(find.text('Hybrid'), findsOneWidget);

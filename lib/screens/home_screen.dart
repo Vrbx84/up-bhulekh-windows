@@ -513,6 +513,139 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       _HomeCategoryTab(
+        id: 'education',
+        title: 'शिक्षा व नौकरी',
+        subtitle: 'UP बोर्ड, भर्ती, छात्रवृत्ति (ऑफिशियल)',
+        icon: Icons.school_rounded,
+        sections: [
+          MapEntry('UP भर्ती व परीक्षा बोर्ड', [
+            _MenuEntry(
+              'UP पुलिस भर्ती (UPPRPB)',
+              'सिपाही, SI व पुलिस भर्ती बोर्ड',
+              Icons.local_police_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UPPRPB भर्ती', 'https://uppbpb.gov.in/'),
+            ),
+            _MenuEntry(
+              'UPSSSC पोर्टल',
+              'PET, लेखपाल व समूह-ग भर्ती',
+              Icons.work_outline_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UPSSSC', 'https://upsssc.gov.in/'),
+            ),
+            _MenuEntry(
+              'UPPSC पोर्टल',
+              'PCS, RO/ARO व राज्य सेवा परीक्षा',
+              Icons.account_balance_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UPPSC', 'https://uppsc.up.nic.in/'),
+            ),
+            _MenuEntry(
+              'UP पॉलिटेक्निक (JEECUP)',
+              'डिप्लोमा प्रवेश परीक्षा व काउंसलिंग',
+              Icons.engineering_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'JEECUP', 'https://jeecup.admissions.nic.in/'),
+            ),
+            _MenuEntry(
+              'UP बोर्ड (UPMSP)',
+              'कक्षा 10वीं / 12वीं बोर्ड रिज़ल्ट',
+              Icons.menu_book_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UPMSP Board', 'https://upmsp.edu.in/'),
+            ),
+            _MenuEntry(
+              'UP रोजगार संगम (Sewayojan)',
+              'सरकारी/प्राइवेट नौकरी पंजीकरण',
+              Icons.work_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UP रोजगार संगम', 'https://sewayojan.up.nic.in/'),
+            ),
+          ]),
+          MapEntry('केंद्रीय भर्ती व परीक्षा', [
+            _MenuEntry(
+              'SSC पोर्टल',
+              'CGL, CHSL, GD व MTS परीक्षा',
+              Icons.assignment_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'SSC', 'https://ssc.gov.in/'),
+            ),
+            _MenuEntry(
+              'UPSC पोर्टल',
+              'IAS, NDA, CDS व सिविल सेवा',
+              Icons.workspace_premium_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UPSC', 'https://upsc.gov.in/'),
+            ),
+            _MenuEntry(
+              'रेलवे भर्ती (RRB Apply)',
+              'Group D, NTPC, ALP व JE आवेदन',
+              Icons.train_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'RRB Apply', 'https://www.rrbapply.gov.in/'),
+            ),
+            _MenuEntry(
+              'NTA परीक्षा',
+              'NEET, JEE Main व CUET पोर्टल',
+              Icons.quiz_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'NTA', 'https://nta.ac.in/'),
+            ),
+            _MenuEntry(
+              'बैंक भर्ती (IBPS)',
+              'PO, Clerk व RRB बैंक परीक्षा',
+              Icons.savings_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'IBPS', 'https://www.ibps.in/'),
+            ),
+            _MenuEntry(
+              'National Career Service (NCS)',
+              'भारत सरकार रोजगार पोर्टल',
+              Icons.badge_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'NCS Portal', 'https://www.ncs.gov.in/'),
+            ),
+          ]),
+          MapEntry('स्कूल, छात्रवृत्ति व पढ़ाई', [
+            _MenuEntry(
+              'CBSE बोर्ड / रिज़ल्ट',
+              'CBSE नोटिस, 10वीं/12वीं परिणाम',
+              Icons.school_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'CBSE', 'https://www.cbse.gov.in/'),
+            ),
+            _MenuEntry(
+              'UP छात्रवृत्ति (Scholarship)',
+              'छात्रवृत्ति आवेदन व भुगतान स्टेटस',
+              Icons.volunteer_activism_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UP छात्रवृत्ति', 'https://scholarship.up.gov.in/'),
+            ),
+            _MenuEntry(
+              'राष्ट्रीय छात्रवृत्ति (NSP)',
+              'केंद्रीय छात्रवृत्ति आवेदन पोर्टल',
+              Icons.card_membership_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'National Scholarship', 'https://scholarships.gov.in/'),
+            ),
+            _MenuEntry(
+              'NCERT किताबें',
+              'कक्षा 1 से 12 तक मुफ्त PDF किताबें',
+              Icons.auto_stories_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'NCERT', 'https://ncert.nic.in/'),
+            ),
+            _MenuEntry(
+              'DIKSHA ई-लर्निंग',
+              'सरकारी डिजिटल पढ़ाई व कोर्स',
+              Icons.laptop_chromebook_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'DIKSHA', 'https://diksha.gov.in/'),
+            ),
+          ]),
+        ],
+      ),
+      _HomeCategoryTab(
         id: 'tools',
         title: 'टूल्स व सेटिंग',
         subtitle: 'PIN, IFSC, कैलकुलेटर व थीम',
@@ -581,7 +714,8 @@ class _HomeScreenState extends State<HomeScreen> {
         const SingleActivator(LogicalKeyboardKey.digit1, control: true): () => _selectTab('land'),
         const SingleActivator(LogicalKeyboardKey.digit2, control: true): () => _selectTab('mandi'),
         const SingleActivator(LogicalKeyboardKey.digit3, control: true): () => _selectTab('portals'),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () => _selectTab('tools'),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () => _selectTab('education'),
+        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () => _selectTab('tools'),
         const SingleActivator(LogicalKeyboardKey.keyR, control: true): () => _loadDashboardData(),
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (_globalSearchCtrl.text.isNotEmpty) {
@@ -812,7 +946,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: Text(
-                      'श्रेणियाँ (Ctrl+1..4)',
+                      'श्रेणियाँ (Ctrl+1..5)',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
