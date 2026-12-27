@@ -9,19 +9,23 @@ import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/global_search_popup.dart';
+import 'package:up_bhulekh_windows/screens/ifsc_screen.dart';
 import 'package:up_bhulekh_windows/screens/jansunwai_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
 import 'package:up_bhulekh_windows/screens/mandi_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/monitor_screen.dart';
 import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
 import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
+import 'package:up_bhulekh_windows/screens/postal_pin_screen.dart';
 import 'package:up_bhulekh_windows/screens/registry_screen.dart';
 import 'package:up_bhulekh_windows/screens/saved_pdfs_screen.dart';
 import 'package:up_bhulekh_windows/screens/services_screen.dart';
 import 'package:up_bhulekh_windows/screens/settings_screen.dart';
 import 'package:up_bhulekh_windows/screens/tools_screen.dart';
+import 'package:up_bhulekh_windows/screens/up_police_screen.dart';
 import 'package:up_bhulekh_windows/screens/vaad_screen.dart';
 import 'package:up_bhulekh_windows/screens/varasat_screen.dart';
+import 'package:up_bhulekh_windows/screens/weather_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
@@ -338,17 +342,24 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       _HomeCategoryTab(
         id: 'mandi',
-        title: 'मंडी भाव',
-        subtitle: 'ताज़ा दैनिक मंडी रेट',
+        title: 'मंडी व मौसम',
+        subtitle: 'दैनिक मंडी रेट व 7-दिन मौसम',
         icon: Icons.storefront_rounded,
         sections: [
-          MapEntry('मंडी सेवाएं', [
+          MapEntry('मंडी व किसान मौसम', [
             _MenuEntry(
               'मंडी भाव (दैनिक)',
               'ताज़ा कृषि मंडी रेट देखें',
               Icons.agriculture_rounded,
               _PortalMode.native,
               () => _open(context, const MandiRateScreen()),
+            ),
+            _MenuEntry(
+              'किसान मौसम (7-दिन)',
+              'UP के 75 जिलों का लाइव मौसम व बारिश',
+              Icons.wb_sunny_rounded,
+              _PortalMode.native,
+              () => _open(context, const WeatherScreen()),
             ),
           ]),
         ],
@@ -442,6 +453,26 @@ class _HomeScreenState extends State<HomeScreen> {
               () => _openWeb(context, 'UP रोजगार संगम', 'https://sewayojan.up.nic.in/'),
             ),
           ]),
+          MapEntry('न्यायालय व पुलिस', [
+            _MenuEntry(
+              'eCourts ज़िला न्यायालय',
+              'CNR / केस स्थिति (District Court)',
+              Icons.balance_rounded,
+              _PortalMode.web,
+              () => _openWeb(
+                context,
+                'eCourts ज़िला न्यायालय',
+                'https://services.ecourts.gov.in/ecourtindia_v6/',
+              ),
+            ),
+            _MenuEntry(
+              'UP पुलिस जनहित सेवाएं',
+              '112/1090 हेल्पलाइन, e-FIR व सत्यापन',
+              Icons.local_police_rounded,
+              _PortalMode.hybrid,
+              () => _open(context, const UpPoliceScreen()),
+            ),
+          ]),
           MapEntry('अन्य उपयोगी पोर्टल', [
             _MenuEntry(
               'UP बिजली बिल (UPPCL)',
@@ -477,10 +508,24 @@ class _HomeScreenState extends State<HomeScreen> {
       _HomeCategoryTab(
         id: 'tools',
         title: 'टूल्स व सेटिंग',
-        subtitle: 'यूनिट कनवर्टर व थीम',
+        subtitle: 'PIN, IFSC, कैलकुलेटर व थीम',
         icon: Icons.tune_rounded,
         sections: [
-          MapEntry('टूल्स व सेटिंग', [
+          MapEntry('नागरिक टूल्स व सेटिंग', [
+            _MenuEntry(
+              'डाकघर / PIN कोड',
+              'PIN या डाकघर नाम से ब्लॉक/जिला खोजें',
+              Icons.local_post_office_rounded,
+              _PortalMode.native,
+              () => _open(context, const PostalPinScreen()),
+            ),
+            _MenuEntry(
+              'बैंक IFSC खोज',
+              'शाखा पता, MICR, UPI/NEFT/RTGS',
+              Icons.account_balance_rounded,
+              _PortalMode.native,
+              () => _open(context, const IfscScreen()),
+            ),
             _MenuEntry(
               'क्षेत्रफल कैलकुलेटर',
               'हेक्टेयर / एकड़ / बीघा',

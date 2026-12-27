@@ -19,7 +19,7 @@ void main() {
     expect(find.text('UP Info Hub'), findsOneWidget);
     expect(find.text('नाम खोजें'), findsOneWidget);
     expect(find.textContaining('भूमि रिकॉर्ड'), findsOneWidget);
-    expect(find.textContaining('मंडी भाव'), findsOneWidget);
+    expect(find.textContaining('मंडी व मौसम'), findsOneWidget);
     expect(find.textContaining('सरकारी पोर्टल'), findsOneWidget);
     expect(find.textContaining('टूल्स व सेटिंग'), findsOneWidget);
     expect(find.text('Native'), findsWidgets);
