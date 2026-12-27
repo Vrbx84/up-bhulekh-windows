@@ -29,6 +29,8 @@ flutter:
     - assets/icon.png
     - assets/isrg_root_yr.pem
     - assets/sectigo_r46.pem
+    - assets/data/pincode_in.tsv.gz
+    - assets/data/ifsc_in.tsv.gz
   fonts:
     - family: NotoSansDevanagari
       fonts:
@@ -37,4 +39,10 @@ flutter:
         - asset: assets/fonts/NotoSansDevanagari-Medium.ttf
           weight: 500
         - asset: assets/fonts/NotoSansDevanagari-Bold.ttf
+          weight: 700
+    - family: NotoSerifDevanagari
+      fonts:
+        - asset: assets/fonts/NotoSerifDevanagari-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSerifDevanagari-Bold.ttf
           weight: 700

@@ -10,6 +10,7 @@ import 'package:up_bhulekh_windows/utils/csv_export.dart';
 import 'package:up_bhulekh_windows/utils/district_land_units.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 import 'package:up_bhulekh_windows/utils/records_vault.dart';
+import 'package:up_bhulekh_windows/utils/up_guides_data.dart';
 
 void main() {
   testWidgets('UpBhulekhApp renders UP Info Hub dashboard with category tabs and badges',
@@ -169,5 +170,14 @@ void main() {
     final restored = await RecordsVault.importFromJsonString(jsonStr);
     expect(restored, 1);
     expect((await RecordsVault.loadAll()).length, 1);
+  });
+
+  test('UpGuidesData contains Hindi checklists and application drafts', () {
+    expect(UpGuidesData.all.length, greaterThanOrEqualTo(8));
+    for (final g in UpGuidesData.all) {
+      expect(g.documents, isNotEmpty);
+      expect(g.steps, isNotEmpty);
+      expect(g.draftTemplate.trim(), isNotEmpty);
+    }
   });
 }

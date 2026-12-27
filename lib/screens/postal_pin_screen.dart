@@ -1,8 +1,11 @@
-/// Native India Post PIN Code & Post Office Lookup Screen.
+/// Hybrid India Post PIN Code & Post Office Lookup Screen.
+/// Uses bundled Offline All-India DB (`pincode_in.tsv.gz`) first for 0ms search,
+/// with automatic online fallback to api.postalpincode.in.
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/citizen_apis.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/offline_dbs.dart';
 
 class PostalPinScreen extends StatefulWidget {
   const PostalPinScreen({super.key});
@@ -17,6 +20,16 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
   bool _loading = false;
   bool _searched = false;
   String? _error;
+  String _sourceLabel = '';
+  int? _offlineCount;
+
+  @override
+  void initState() {
+    super.initState();
+    OfflinePostalDb.count().then((c) {
+      if (mounted) setState(() => _offlineCount = c);
+    }).catchError((_) {});
+  }
 
   @override
   void dispose() {
@@ -31,11 +44,26 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
       _loading = true;
       _searched = true;
       _error = null;
+      _sourceLabel = '';
     });
     try {
-      final list = await PostalPinApi.search(q);
+      // 1. Instant Offline DB lookup
+      final local = await OfflinePostalDb.search(q);
+      if (local.isNotEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _results = local;
+          _sourceLabel = 'ऑफ़लाइन डेटाबेस (${local.length} परिणाम • 0ms)';
+        });
+        return;
+      }
+      // 2. Fallback to live India Post API
+      final live = await PostalPinApi.search(q);
       if (!mounted) return;
-      setState(() => _results = list);
+      setState(() {
+        _results = live;
+        _sourceLabel = 'लाइव इंडिया पोस्ट API (${live.length} परिणाम)';
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -51,7 +79,7 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
     return Scaffold(
-      appBar: const GlassAppBar(title: 'डाकघर / PIN कोड खोज'),
+      appBar: const GlassAppBar(title: 'डाकघर / PIN कोड खोज (ऑफ़लाइन + लाइव)'),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 880),
@@ -60,28 +88,47 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
             children: [
               GlassCard(
                 padding: const EdgeInsets.all(16),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _queryCtrl,
-                        onSubmitted: (_) => _search(),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: '6 अंकों का PIN कोड या डाकघर का नाम',
-                          prefixIcon: Icon(Icons.local_post_office_rounded),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _queryCtrl,
+                            onSubmitted: (_) => _search(),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              labelText: '6 अंकों का PIN कोड या डाकघर / जिला का नाम',
+                              prefixIcon: Icon(Icons.local_post_office_rounded),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        FilledButton.icon(
+                          onPressed: _loading ? null : _search,
+                          icon: const Icon(Icons.search_rounded, size: 18),
+                          label: Text(_loading ? 'खोज जारी...' : 'खोजें'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    FilledButton.icon(
-                      onPressed: _loading ? null : _search,
-                      icon: const Icon(Icons.search_rounded, size: 18),
-                      label: Text(_loading ? 'खोज जारी...' : 'खोजें'),
+                    const SizedBox(height: 8),
+                    Text(
+                      _offlineCount != null
+                          ? '✓ संपूर्ण भारत ऑफ़लाइन डेटाबेस तैयार: $_offlineCount डाकघर (इंटरनेट बिना भी काम करेगा)'
+                          : 'ऑफ़लाइन India Post डेटाबेस लोड हो रहा है...',
+                      style: TextStyle(fontSize: 11.8, color: p.textSecondary),
                     ),
                   ],
                 ),
               ),
+              if (_sourceLabel.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _sourceLabel,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.accent),
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
@@ -123,13 +170,14 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'ब्लॉक: ${item.block.isEmpty ? '-' : item.block} • जिला: ${item.district} • ${item.state}',
+                          'ब्लॉक/तहसील: ${item.block.isEmpty ? '-' : item.block} • जिला: ${item.district} • ${item.state}',
                           style: TextStyle(fontSize: 13, color: p.textPrimary),
                         ),
-                        Text(
-                          'डिवीजन: ${item.division}',
-                          style: TextStyle(fontSize: 12, color: p.textSecondary),
-                        ),
+                        if (item.division.isNotEmpty)
+                          Text(
+                            'डिवीजन: ${item.division}',
+                            style: TextStyle(fontSize: 12, color: p.textSecondary),
+                          ),
                       ],
                     ),
                   ),

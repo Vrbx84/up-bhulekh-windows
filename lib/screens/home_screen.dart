@@ -10,6 +10,7 @@ import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/global_search_popup.dart';
+import 'package:up_bhulekh_windows/screens/guides_screen.dart';
 import 'package:up_bhulekh_windows/screens/ifsc_screen.dart';
 import 'package:up_bhulekh_windows/screens/jansunwai_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
@@ -520,17 +521,24 @@ class _HomeScreenState extends State<HomeScreen> {
           MapEntry('नागरिक टूल्स व सेटिंग', [
             _MenuEntry(
               'डाकघर / PIN कोड',
-              'PIN या डाकघर नाम से ब्लॉक/जिला खोजें',
+              '1.54 लाख+ डाकघर (ऑफ़लाइन + लाइव)',
               Icons.local_post_office_rounded,
-              _PortalMode.native,
+              _PortalMode.hybrid,
               () => _open(context, const PostalPinScreen()),
             ),
             _MenuEntry(
               'बैंक IFSC खोज',
-              'शाखा पता, MICR, UPI/NEFT/RTGS',
+              '1.83 लाख+ शाखाएँ (IFSC व नाम से ऑफ़लाइन)',
               Icons.account_balance_rounded,
-              _PortalMode.native,
+              _PortalMode.hybrid,
               () => _open(context, const IfscScreen()),
+            ),
+            _MenuEntry(
+              'सरकारी गाइड व ड्राफ़्ट',
+              'खतौनी सुधार, वरासत, दाख़िल-ख़ारिज, RTI ड्राफ़्ट',
+              Icons.menu_book_rounded,
+              _PortalMode.local,
+              () => _open(context, const GuidesScreen()),
             ),
             _MenuEntry(
               'क्षेत्रफल व स्टाम्प कैलकुलेटर',

@@ -138,6 +138,14 @@ jobs:
           if (-not (Test-Path $releaseDir)) {
             $releaseDir = Join-Path $PWD "build\windows\runner\Release"
           }
+          # Bundle Microsoft Edge WebView2 Evergreen Bootstrapper for clean Windows 10 PCs
+          try {
+            $wv2 = Join-Path $PWD "installer\MicrosoftEdgeWebview2Setup.exe"
+            Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $wv2 -UseBasicParsing -TimeoutSec 60
+            Write-Host "Downloaded WebView2 Bootstrapper: $((Get-Item $wv2).Length) bytes"
+          } catch {
+            Write-Host "Warning: WebView2 Bootstrapper download skipped: $_"
+          }
           & $iscc "/DMyAppVersion=1.1.${{ github.run_number }}" "/DReleaseDir=$releaseDir" "installer\up_bhulekh.iss"
           if (-not (Test-Path "UP-Bhulekh-Setup.exe")) {
             throw "UP-Bhulekh-Setup.exe was not generated!"
