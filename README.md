@@ -1,8 +1,20 @@
-# UP Bhulekh — Windows Desktop (Unofficial)
+<p align="center">
+  <img src="assets/icon.png" width="88" alt="UP Info Hub icon" />
+</p>
 
-Unofficial Windows 10/11 desktop app for Uttar Pradesh land records and citizen services — **Khatauni, Bhu-Naksha, Vaad (RCCMS), Varasat (RCCMS), Jansunwai (IGRS), Registry, Circle Rate, Area Calculator, and an In-App UP Govt Portal Hub** — built with Flutter (Dart).
+# UP Info Hub (UP Bhulekh) — Windows Desktop (Unofficial)
+
+Unofficial Windows 10/11 desktop app for Uttar Pradesh land records and citizen services — **Khatauni, Bhu-Naksha, Vaad (RCCMS), Varasat (RCCMS), Jansunwai (IGRS), Mandi Rate, Registry, Circle Rate, Area Calculator, and an In-App UP Govt Portal Hub** — built with Flutter (Dart).
 
 This is a 1:1 live-API port of the Android companion app **[Vrbx84/up-bhulekh](https://github.com/Vrbx84/up-bhulekh)**, featuring **8 Liquid Glass themes** (`FROST_DARK` blur glass default), Hindi-safe PDF generation, and an embedded Microsoft Edge WebView2 browser.
+
+---
+
+## Screenshots
+
+| Home — भूमि रिकॉर्ड (`v22`) | Home — सरकारी पोर्टल (`v22`) |
+|:---:|:---:|
+| <img src="assets/screenshot-home-land.jpg" width="440" alt="UP Info Hub Windows Home - Land Records" /> | <img src="assets/screenshot-home-portals.jpg" width="440" alt="UP Info Hub Windows Home - Govt Portals" /> |
 
 ---
 
