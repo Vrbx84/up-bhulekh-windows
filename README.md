@@ -67,5 +67,5 @@ flutter build windows --release
 ## Disclaimer & License
 
 - Unofficial app — not affiliated with any government department.
-- Android companion repo: [Vrbx84/up-bhulekh](https://github.com/Vrbx84/up-bhulekh)
+- Android companion repo: [Vrbx84/up-info-hub](https://github.com/Vrbx84/up-info-hub)
 - Licensed under the **MIT License** — see [LICENSE](LICENSE).
