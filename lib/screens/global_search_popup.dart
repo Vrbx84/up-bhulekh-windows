@@ -173,32 +173,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
       return;
     }
 
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('recent');
-      if (raw != null && raw.isNotEmpty) {
-        final map = jsonDecode(raw) as Map<String, dynamic>;
-        final d = District.fromJson(Map<String, dynamic>.from(map['district'] as Map));
-        final t = Tehsil.fromJson(Map<String, dynamic>.from(map['tehsil'] as Map));
-        final v = Village.fromJson(Map<String, dynamic>.from(map['village'] as Map));
-        if (!mounted) return;
-        setState(() {
-          _district = d;
-          _tehsil = t;
-          _village = v;
-        });
-        _api.currentFasli(v.code, d.code).then((f) {
-          if (mounted) setState(() => _fasli = f);
-        });
-        _loadTehsils(d.code, keepSelection: true);
-        _loadVillages(d.code, t.code, keepSelection: true);
-        if (widget.initialQuery.trim().isNotEmpty) {
-          await _runSearch();
-        }
-        return;
-      }
-    } catch (_) {}
-
+    // Keep District / Tehsil / Village blank by default unless opened from a pin/monitor jump.
     if (widget.initialQuery.trim().isNotEmpty) {
       await _searchCachedRegistry(widget.initialQuery.trim());
     }

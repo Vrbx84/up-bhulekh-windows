@@ -57,7 +57,7 @@ class _UpBhulekhAppState extends State<UpBhulekhApp> {
             autofocus: true,
             child: MaterialApp(
               navigatorKey: _navKey,
-              title: 'UP भूलेख (Windows)',
+              title: 'UP Info Hub (Windows)',
               debugShowCheckedModeBanner: false,
               theme: _themeController.buildThemeData(),
               builder: (context, child) => GlassBackdrop(

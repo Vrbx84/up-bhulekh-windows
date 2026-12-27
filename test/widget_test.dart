@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
+import 'package:up_bhulekh_windows/api/mandi_api.dart';
 import 'package:up_bhulekh_windows/main.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
@@ -9,15 +10,33 @@ import 'package:up_bhulekh_windows/utils/csv_export.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 
 void main() {
-  testWidgets('UpBhulekhApp renders home dashboard with global search bar and monitor tile',
+  testWidgets('UpBhulekhApp renders UP Info Hub dashboard with category tabs and badges',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const UpBhulekhApp());
     await tester.pump();
     expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.textContaining('UP भूलेख'), findsWidgets);
-    expect(find.textContaining('पॉप-अप में खोजें'), findsOneWidget);
-    expect(find.textContaining('मॉनिटर'), findsWidgets);
+    expect(find.text('UP Info Hub'), findsOneWidget);
+    expect(find.text('नाम खोजें'), findsOneWidget);
+    expect(find.textContaining('भूमि रिकॉर्ड'), findsOneWidget);
+    expect(find.textContaining('मंडी भाव'), findsOneWidget);
+    expect(find.textContaining('सरकारी पोर्टल'), findsOneWidget);
+    expect(find.textContaining('टूल्स व सेटिंग'), findsOneWidget);
+    expect(find.text('Native'), findsWidgets);
+    expect(find.text('Hybrid'), findsOneWidget);
+    expect(find.text('Offline'), findsWidgets);
+  });
+
+  test('MandiApi parses Agmarknet JSON records and includes Uttar Pradesh', () {
+    expect(MandiApi.states.any((s) => s.english == 'Uttar Pradesh'), isTrue);
+    final res = MandiApi.parseResultJson(
+      '{"total":1,"updated_date":"2026-12-27","records":[{"state":"Uttar Pradesh","district":"Pratapgarh","market":"Patti","commodity":"Wheat","variety":"Other","grade":"FAQ","arrival_date":"27/12/2026","min_price":"2300","max_price":"2450","modal_price":2400}]}',
+      isSampleKey: true,
+    );
+    expect(res.total, 1);
+    expect(res.records.first.commodity, 'Wheat');
+    expect(res.records.first.minPrice, 2300);
+    expect(res.records.first.modalPrice, 2400);
   });
 
   test('District list contains all 75 UP districts including Pratapgarh', () {

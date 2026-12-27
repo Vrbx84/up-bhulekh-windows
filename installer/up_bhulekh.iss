@@ -9,7 +9,7 @@
   #define ReleaseDir "..\build\windows\x64\runner\Release"
 #endif
 
-#define MyAppName "UP Bhulekh"
+#define MyAppName "UP Info Hub"
 #define MyAppPublisher "Vrbx84"
 #define MyAppURL "https://github.com/Vrbx84/up-bhulekh-windows"
 #define MyAppExeName "up_bhulekh_windows.exe"

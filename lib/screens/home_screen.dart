@@ -1,4 +1,9 @@
-/// Categorized Liquid Glass Home Dashboard matching Vrbx84/up-bhulekh Android.
+/// Categorized Liquid Glass Home Dashboard for UP Info Hub (Windows).
+/// Full parity with Android Vrbx84/up-bhulekh v1.12.32 (v32):
+///  - Rebranded UP Info Hub + scalable Category Folder Tabs
+///  - Preserved scroll position & active tab (reset only on explicit tab change)
+///  - Theme-aware Native / Hybrid / Web / Offline badges on every card
+///  - Plain "नाम खोजें" bar (no example names) + Ctrl+K global bilingual popup
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
@@ -6,6 +11,7 @@ import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/global_search_popup.dart';
 import 'package:up_bhulekh_windows/screens/jansunwai_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
+import 'package:up_bhulekh_windows/screens/mandi_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/monitor_screen.dart';
 import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
 import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
@@ -21,13 +27,122 @@ import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+enum _PortalMode {
+  native('Native'),
+  hybrid('Hybrid'),
+  web('Web'),
+  local('Offline');
+
+  final String label;
+  const _PortalMode(this.label);
+}
+
 class _MenuEntry {
   final String title;
   final String subtitle;
   final IconData icon;
+  final _PortalMode mode;
   final VoidCallback onTap;
 
-  const _MenuEntry(this.title, this.subtitle, this.icon, this.onTap);
+  const _MenuEntry(this.title, this.subtitle, this.icon, this.mode, this.onTap);
+}
+
+class _HomeCategoryTab {
+  final String id;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final List<MapEntry<String, List<_MenuEntry>>> sections;
+
+  const _HomeCategoryTab({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.sections,
+  });
+
+  int get itemCount => sections.fold<int>(0, (sum, s) => sum + s.value.length);
+}
+
+class _PortalModeBadge extends StatelessWidget {
+  final _PortalMode mode;
+  const _PortalModeBadge(this.mode);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ThemeScope.paletteOf(context);
+    final darkCard = p.cardTop.computeLuminance() < 0.4;
+    late final Color bg;
+    late final Color border;
+    late final Color fg;
+
+    switch (mode) {
+      case _PortalMode.native:
+        if (darkCard) {
+          bg = const Color(0x2E22C55E);
+          border = const Color(0x7322C55E);
+          fg = const Color(0xFF4ADE80);
+        } else {
+          bg = const Color(0x1F15803D);
+          border = const Color(0x5515803D);
+          fg = const Color(0xFF15803D);
+        }
+        break;
+      case _PortalMode.hybrid:
+        if (darkCard) {
+          bg = const Color(0x2EF59E0B);
+          border = const Color(0x73F59E0B);
+          fg = const Color(0xFFFBBF24);
+        } else {
+          bg = const Color(0x1FB45309);
+          border = const Color(0x55B45309);
+          fg = const Color(0xFFB45309);
+        }
+        break;
+      case _PortalMode.web:
+        if (darkCard) {
+          bg = const Color(0x2E38BDF8);
+          border = const Color(0x7338BDF8);
+          fg = const Color(0xFF7DD3FC);
+        } else {
+          bg = const Color(0x1F0369A1);
+          border = const Color(0x550369A1);
+          fg = const Color(0xFF0369A1);
+        }
+        break;
+      case _PortalMode.local:
+        if (darkCard) {
+          bg = const Color(0x24FFFFFF);
+          border = const Color(0x4DFFFFFF);
+          fg = const Color(0xFFE2E8F0);
+        } else {
+          bg = const Color(0x180F172A);
+          border = const Color(0x3D0F172A);
+          fg = const Color(0xFF334155);
+        }
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: border, width: 0.9),
+      ),
+      child: Text(
+        mode.label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+        maxLines: 1,
+        softWrap: false,
+      ),
+    );
+  }
 }
 
 class HomeScreen extends StatefulWidget {
@@ -39,6 +154,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _globalSearchCtrl = TextEditingController();
+  final ScrollController _scrollCtrl = ScrollController();
+
+  String _selectedTabId = 'land';
   List<FavoriteVillage> _favVillages = [];
   List<FavoriteOwner> _favOwners = [];
   UpdateInfo? _availableUpdate;
@@ -73,11 +191,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _globalSearchCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
   void _open(BuildContext context, Widget page) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _loadDashboardData());
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => page))
+        .then((_) => _loadDashboardData());
+  }
+
+  void _openWeb(BuildContext context, String title, String url) {
+    _open(context, PortalBrowserScreen(title: title, url: url));
   }
 
   void _openGlobalSearch({
@@ -96,17 +221,303 @@ class _HomeScreenState extends State<HomeScreen> {
     ).then((_) => _loadDashboardData());
   }
 
+  void _selectTab(String tabId) {
+    if (_selectedTabId == tabId) return;
+    setState(() => _selectedTabId = tabId);
+    if (_scrollCtrl.hasClients) {
+      _scrollCtrl.jumpTo(0);
+    }
+  }
+
+  List<_HomeCategoryTab> _buildTabs(BuildContext context) {
+    return [
+      _HomeCategoryTab(
+        id: 'land',
+        title: 'भूमि रिकॉर्ड',
+        subtitle: 'खतौनी, खसरा, नक्शा, वाद, वरासत, रजिस्ट्री',
+        icon: Icons.landscape_rounded,
+        sections: [
+          MapEntry('खतौनी व मॉनिटर', [
+            _MenuEntry(
+              'खतौनी',
+              'जमीन का खतौनी विवरण देखें',
+              Icons.receipt_long_rounded,
+              _PortalMode.native,
+              () => _open(context, const KhatauniScreen()),
+            ),
+            _MenuEntry(
+              'खसरा देखें',
+              'गाटा संख्या से खाता व खातेदार',
+              Icons.pin_drop_rounded,
+              _PortalMode.native,
+              () => _open(context, const KhatauniScreen()),
+            ),
+            _MenuEntry(
+              'पिछली देखी गई खतौनी',
+              'आखिरी खोला गया जिला/ग्राम तुरंत खोलें',
+              Icons.history_rounded,
+              _PortalMode.native,
+              () => _open(context, const KhatauniScreen(openRecent: true)),
+            ),
+            _MenuEntry(
+              _alertCount > 0 ? 'खतौनी मॉनिटर ($_alertCount)' : 'खतौनी मॉनिटर',
+              'पिन ग्राम/खातेदार व बदलाव जांच',
+              Icons.notifications_active_rounded,
+              _PortalMode.native,
+              () => _open(context, const MonitorScreen()),
+            ),
+          ]),
+          MapEntry('नक्शा, वाद व वरासत', [
+            _MenuEntry(
+              'भू-नक्शा',
+              'ग्राम/गाटा चुनकर नक्शा देखें',
+              Icons.map_rounded,
+              _PortalMode.native,
+              () => _open(context, const NakshaScreen()),
+            ),
+            _MenuEntry(
+              'वाद स्थिति',
+              'कंप्यूटरीकृत वाद संख्या से',
+              Icons.gavel_rounded,
+              _PortalMode.native,
+              () => _open(context, const VaadScreen(initialMode: VaadApi.modeCase)),
+            ),
+            _MenuEntry(
+              'गाटा द्वारा वाद',
+              'जिला/तहसील/ग्राम/गाटा से',
+              Icons.grid_view_rounded,
+              _PortalMode.native,
+              () => _open(context, const VaadScreen(initialMode: VaadApi.modeGata)),
+            ),
+            _MenuEntry(
+              'वादी/प्रतिवादी वाद',
+              'नाम से वाद खोजें',
+              Icons.person_search_rounded,
+              _PortalMode.native,
+              () => _open(context, const VaadScreen(initialMode: VaadApi.modeParty)),
+            ),
+            _MenuEntry(
+              'वरासत स्थिति',
+              'आवेदन संख्या से स्थिति देखें',
+              Icons.family_restroom_rounded,
+              _PortalMode.native,
+              () => _open(context, const VarasatScreen()),
+            ),
+          ]),
+          MapEntry('रजिस्ट्री व रिकॉर्ड', [
+            _MenuEntry(
+              'जमीन की रजिस्ट्री',
+              'जिला/SRO/ग्राम चुनकर सूची देखें',
+              Icons.description_rounded,
+              _PortalMode.hybrid,
+              () => _open(context, const RegistryScreen()),
+            ),
+            _MenuEntry(
+              'सर्कल रेट',
+              'जिला/SRO चुनकर दर सूची देखें',
+              Icons.picture_as_pdf_rounded,
+              _PortalMode.native,
+              () => _open(context, const CircleRateScreen()),
+            ),
+            _MenuEntry(
+              'सेव PDF',
+              'डाउनलोड की गई खतौनी PDF',
+              Icons.folder_special_rounded,
+              _PortalMode.local,
+              () => _open(context, const SavedPdfsScreen()),
+            ),
+            _MenuEntry(
+              'क्षेत्रफल कैलकुलेटर',
+              'हेक्टेयर / एकड़ / बीघा',
+              Icons.calculate_rounded,
+              _PortalMode.local,
+              () => _open(context, const ToolsScreen()),
+            ),
+          ]),
+        ],
+      ),
+      _HomeCategoryTab(
+        id: 'mandi',
+        title: 'मंडी भाव',
+        subtitle: 'ताज़ा दैनिक मंडी रेट',
+        icon: Icons.storefront_rounded,
+        sections: [
+          MapEntry('मंडी सेवाएं', [
+            _MenuEntry(
+              'मंडी भाव (दैनिक)',
+              'ताज़ा कृषि मंडी रेट देखें',
+              Icons.agriculture_rounded,
+              _PortalMode.native,
+              () => _open(context, const MandiRateScreen()),
+            ),
+          ]),
+        ],
+      ),
+      _HomeCategoryTab(
+        id: 'portals',
+        title: 'सरकारी पोर्टल',
+        subtitle: 'जनसुनवाई, PM-Kisan, राशन, बिजली, वोटर',
+        icon: Icons.public_rounded,
+        sections: [
+          MapEntry('शिकायत व प्रमाण-पत्र', [
+            _MenuEntry(
+              'जनसुनवाई / IGRS',
+              'शिकायत संख्या व मोबाइल से स्थिति',
+              Icons.record_voice_over_rounded,
+              _PortalMode.native,
+              () => _open(context, const JansunwaiScreen()),
+            ),
+            _MenuEntry(
+              'आय/जाति/निवास (Status)',
+              'आवेदन संख्या डालकर स्थिति देखें',
+              Icons.verified_user_rounded,
+              _PortalMode.web,
+              () => _open(context, const EdistrictStatusScreen()),
+            ),
+            _MenuEntry(
+              'राजस्व अधिकारी संपर्क',
+              'जिला चुनकर संपर्क सूची देखें',
+              Icons.contact_phone_rounded,
+              _PortalMode.web,
+              () => _open(context, const OfficerContactsScreen()),
+            ),
+            _MenuEntry(
+              'eDistrict / eSathi UP',
+              'आय, जाति, निवास सेवाएं (वेब)',
+              Icons.assignment_ind_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'eDistrict / eSathi UP', 'https://edistrict.up.gov.in/'),
+            ),
+          ]),
+          MapEntry('किसान, राशन व पंचायत', [
+            _MenuEntry(
+              'PM-Kisan सम्मान निधि',
+              'किसान किस्त व Beneficiary स्टेटस',
+              Icons.agriculture_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'PM-Kisan सम्मान निधि', 'https://pmkisan.gov.in/'),
+            ),
+            _MenuEntry(
+              'UP राशन कार्ड (FCS)',
+              'राशन कार्ड सूची व पात्रता देखें',
+              Icons.rice_bowl_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UP राशन कार्ड (FCS)', 'https://fcs.up.gov.in/'),
+            ),
+            _MenuEntry(
+              'eGramSwaraj / पंचायत',
+              'ग्राम पंचायत कार्य व भुगतान रिपोर्ट',
+              Icons.account_balance_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'eGramSwaraj / पंचायत', 'https://egramswaraj.gov.in/'),
+            ),
+            _MenuEntry(
+              'परिवार आईडी (Family ID)',
+              'एक परिवार एक पहचान पंजीकरण',
+              Icons.family_restroom_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'परिवार आईडी (Family ID)', 'https://familyid.up.gov.in/'),
+            ),
+          ]),
+          MapEntry('शिक्षा, पेंशन व रोजगार', [
+            _MenuEntry(
+              'UP छात्रवृत्ति (Scholarship)',
+              'छात्रवृत्ति आवेदन व भुगतान स्टेटस',
+              Icons.school_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UP छात्रवृत्ति', 'https://scholarship.up.gov.in/'),
+            ),
+            _MenuEntry(
+              'UP पेंशन पोर्टल (SSPY)',
+              'वृद्धावस्था, विधवा व दिव्यांग पेंशन',
+              Icons.volunteer_activism_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UP पेंशन पोर्टल (SSPY)', 'https://sspy-up.gov.in/'),
+            ),
+            _MenuEntry(
+              'UP रोजगार संगम (Sewayojan)',
+              'सरकारी/प्राइवेट नौकरी पंजीकरण',
+              Icons.work_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UP रोजगार संगम', 'https://sewayojan.up.nic.in/'),
+            ),
+          ]),
+          MapEntry('अन्य उपयोगी पोर्टल', [
+            _MenuEntry(
+              'UP बिजली बिल (UPPCL)',
+              'बिजली बिल देखें और भुगतान करें',
+              Icons.bolt_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UP बिजली बिल (UPPCL)', 'https://uppcl.org/'),
+            ),
+            _MenuEntry(
+              'वोटर पोर्टल (ECI)',
+              'मतदाता सूची, EPIC व फॉर्म स्थिति',
+              Icons.how_to_vote_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'वोटर पोर्टल (ECI)', 'https://voters.eci.gov.in/'),
+            ),
+            _MenuEntry(
+              'जनसुनवाई (वेब पोर्टल)',
+              'ऑनलाइन शिकायत व निस्तारण',
+              Icons.language_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'जनसुनवाई / IGRS', 'https://jansunwai.up.nic.in/'),
+            ),
+            _MenuEntry(
+              'UP भूलेख (ऑफिशियल वेब)',
+              'सीधा आधिकारिक पोर्टल खोलें',
+              Icons.public_rounded,
+              _PortalMode.web,
+              () => _openWeb(context, 'UP भूलेख (ऑफिशियल वेब)', 'https://upbhulekh.gov.in/'),
+            ),
+          ]),
+        ],
+      ),
+      _HomeCategoryTab(
+        id: 'tools',
+        title: 'टूल्स व सेटिंग',
+        subtitle: 'यूनिट कनवर्टर व थीम',
+        icon: Icons.tune_rounded,
+        sections: [
+          MapEntry('टूल्स व सेटिंग', [
+            _MenuEntry(
+              'क्षेत्रफल कैलकुलेटर',
+              'हेक्टेयर / एकड़ / बीघा',
+              Icons.calculate_rounded,
+              _PortalMode.local,
+              () => _open(context, const ToolsScreen()),
+            ),
+            _MenuEntry(
+              'सेटिंग / थीम',
+              'लिक्विड ग्लास थीम व अपडेट',
+              Icons.palette_rounded,
+              _PortalMode.local,
+              () => _open(context, const SettingsScreen()),
+            ),
+          ]),
+        ],
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
+    final categoryTabs = _buildTabs(context);
+    final activeTab = categoryTabs.firstWhere(
+      (t) => t.id == _selectedTabId,
+      orElse: () => categoryTabs.first,
+    );
+
     return Scaffold(
       appBar: GlassAppBar(
-        title: 'UP भूलेख (Windows) • Unofficial',
+        title: 'UP Info Hub',
         showBack: false,
         actions: [
           IconButton(
             icon: Icon(Icons.search_rounded, color: p.bannerContent, size: 21),
-            tooltip: 'ग्लोबल खोज (जिला → तहसील → ग्राम → नाम)',
+            tooltip: 'ग्लोबल खोज (Ctrl+K)',
             onPressed: () => _openGlobalSearch(),
           ),
           IconButton(
@@ -120,6 +531,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1020),
           child: SingleChildScrollView(
+            key: const PageStorageKey<String>('home_scroll'),
+            controller: _scrollCtrl,
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,13 +547,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'नया Windows अपडेट उपलब्ध है: ${_availableUpdate!.tagName} (वर्तमान: v$kCurrentAppBuild)',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.textPrimary),
+                            'नया अपडेट उपलब्ध है: ${_availableUpdate!.tagName} (वर्तमान: v$kCurrentAppBuild)',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: p.textPrimary,
+                            ),
                           ),
                         ),
                         FilledButton.icon(
                           onPressed: () {
-                            final url = _availableUpdate!.setupDownloadUrl ?? _availableUpdate!.releaseUrl;
+                            final url =
+                                _availableUpdate!.setupDownloadUrl ?? _availableUpdate!.releaseUrl;
                             launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
                           },
                           icon: const Icon(Icons.download_rounded, size: 16),
@@ -151,7 +569,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                // Top Global Name Search Bar (opens Pop-up with District->Tehsil->Village->Name + PDF)
+                // Top Global Search Bar (plain "नाम खोजें", no example names)
                 GlassCard(
                   radius: 18,
                   padding: const EdgeInsets.all(14),
@@ -166,30 +584,27 @@ class _HomeScreenState extends State<HomeScreen> {
                               onSubmitted: (v) => _openGlobalSearch(query: v),
                               decoration: InputDecoration(
                                 isDense: true,
+                                labelText: 'नाम खोजें',
                                 prefixIcon: Icon(Icons.person_search_rounded, color: p.accent),
-                                hintText:
-                                    'नाम खोजें (Hindi / English, जैसे Asgar Ali / असगर अली) या गाटा / खाता...  [Ctrl+K]',
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           SizedBox(
                             height: 46,
-                            child: FilledButton.icon(
-                              onPressed: () => _openGlobalSearch(),
-                              icon: const Icon(Icons.search_rounded, size: 19),
-                              label: const Text(
-                                'पॉप-अप में खोजें',
-                                style: TextStyle(fontWeight: FontWeight.w700),
+                            child: Tooltip(
+                              message: 'Ctrl+K',
+                              child: FilledButton.icon(
+                                onPressed: () => _openGlobalSearch(),
+                                icon: const Icon(Icons.search_rounded, size: 19),
+                                label: const Text(
+                                  'खोजें',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'जिला → तहसील → ग्राम • पूरा ROR विवरण • नक्शा • वाद • रजिस्ट्री • मॉनिटर • Excel/CSV • PDF सीधे पॉप-अप में (शॉर्टकट: Ctrl+K)',
-                        style: TextStyle(fontSize: 11.8, color: p.textSecondary),
                       ),
                       if (_favVillages.isNotEmpty || _favOwners.isNotEmpty) ...[
                         const SizedBox(height: 8),
@@ -212,8 +627,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             ..._favOwners.take(5).map(
                                   (fo) => ActionChip(
                                     avatar: Icon(Icons.person_pin_rounded, size: 15, color: p.accent),
-                                    label: Text('${fo.name} (${fo.village.hindi})',
-                                        style: const TextStyle(fontSize: 12)),
+                                    label: Text(
+                                      '${fo.name} (${fo.village.hindi})',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
                                     onPressed: () => _openGlobalSearch(
                                       query: fo.name,
                                       district: fo.district,
@@ -229,167 +646,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                GlassCard(
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: p.accent.withOpacity(0.14),
-                          border: Border.all(color: p.accent.withOpacity(0.35)),
-                        ),
-                        child: Icon(Icons.landscape_rounded, color: p.accent, size: 28),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'उत्तर प्रदेश जमीन रिकॉर्ड (लाइव सरकारी पोर्टल)',
-                              style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
-                                color: p.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'खतौनी • भू-नक्शा • वाद (RCCMS) • रजिस्ट्री • सर्कल रेट • क्षेत्रफल कैलकुलेटर',
-                              style: TextStyle(fontSize: 13, color: p.textSecondary),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _section(context, 'भूलेख (Khatauni)', [
-                  _MenuEntry(
-                    'खतौनी देखें',
-                    'गाटा / खाता / नाम या पूरा ग्राम',
-                    Icons.receipt_long_rounded,
-                    () => _open(context, const KhatauniScreen()),
-                  ),
-                  _MenuEntry(
-                    'पिछली देखी गई खतौनी',
-                    'आखिरी खोला गया जिला/ग्राम तुरंत खोलें',
-                    Icons.history_rounded,
-                    () => _open(context, const KhatauniScreen(openRecent: true)),
-                  ),
-                  _MenuEntry(
-                    'भू-नक्शा (गाटा नक्शा)',
-                    'लाइव प्लॉट नक्शा इमेज व विवरण',
-                    Icons.map_rounded,
-                    () => _open(context, const NakshaScreen()),
-                  ),
-                  _MenuEntry(
-                    _alertCount > 0
-                        ? 'पिन व खतौनी मॉनिटर ($_alertCount अलर्ट!)'
-                        : 'पिन व खतौनी मॉनिटर (Alerts)',
-                    'पिन ग्राम/खातेदार व बदलाव जांच',
-                    Icons.notifications_active_rounded,
-                    () => _open(context, const MonitorScreen()),
-                  ),
-                ]),
+                // Scalable Category Folder Tabs
+                _categoryTabGrid(context, categoryTabs, activeTab.id),
                 const SizedBox(height: 18),
-                _section(context, 'वाद देखें (RCCMS Revenue Court)', [
-                  _MenuEntry(
-                    'वाद संख्या द्वारा',
-                    'कंप्यूटरीकृत वाद संख्या से खोजें',
-                    Icons.gavel_rounded,
-                    () => _open(context, const VaadScreen(initialMode: VaadApi.modeCase)),
-                  ),
-                  _MenuEntry(
-                    'गाटा द्वारा वाद',
-                    'जिला → तहसील → परगना → ग्राम → गाटा',
-                    Icons.grid_view_rounded,
-                    () => _open(context, const VaadScreen(initialMode: VaadApi.modeGata)),
-                  ),
-                  _MenuEntry(
-                    'नाम द्वारा (वादी/प्रतिवादी)',
-                    'मण्डल/जनपद/तहसील न्यायालय में खोजें',
-                    Icons.person_search_rounded,
-                    () => _open(context, const VaadScreen(initialMode: VaadApi.modeParty)),
-                  ),
-                  _MenuEntry(
-                    'वरासत स्थिति (Native)',
-                    'RCCMS उत्तराधिकार आवेदन व वारिस/गाटा विवरण',
-                    Icons.family_restroom_rounded,
-                    () => _open(context, const VarasatScreen()),
-                  ),
-                ]),
-                const SizedBox(height: 18),
-                _section(context, 'रजिस्ट्री, सर्कल रेट व अन्य सेवाएं', [
-                  _MenuEntry(
-                    'वरासत स्थिति',
-                    'आवेदन संख्या से स्थिति व वारिस विवरण (बिना कैप्चा)',
-                    Icons.family_restroom_rounded,
-                    () => _open(context, const VarasatScreen()),
-                  ),
-                  _MenuEntry(
-                    'जमीन की रजिस्ट्री',
-                    'IGRSUP इंडेक्स खोज (कैप्चा सहित)',
-                    Icons.description_rounded,
-                    () => _open(context, const RegistryScreen()),
-                  ),
-                  _MenuEntry(
-                    'मूल्यांकन सूची (सर्कल रेट)',
-                    'IGRSUP सर्कल रेट PDF डाउनलोड करें',
-                    Icons.picture_as_pdf_rounded,
-                    () => _open(context, const CircleRateScreen()),
-                  ),
-                  _MenuEntry(
-                    'सेव्ड PDF व नक्शे',
-                    'Downloads से खतौनी/सर्कल रेट PDF खोलें',
-                    Icons.folder_special_rounded,
-                    () => _open(context, const SavedPdfsScreen()),
-                  ),
-                  _MenuEntry(
-                    'जनसुनवाई स्थिति (Native)',
-                    'IGRS शिकायत संख्या + मोबाइल + कैप्चा से ट्रैक करें',
-                    Icons.record_voice_over_rounded,
-                    () => _open(context, const JansunwaiScreen()),
-                  ),
-                  _MenuEntry(
-                    'सरकारी पोर्टल हब (In-App)',
-                    'PM-Kisan, राशन, बिजली, जनसुनवाई, वोटर आदि',
-                    Icons.public_rounded,
-                    () => _open(context, const PortalHubScreen()),
-                  ),
-                  _MenuEntry(
-                    'आय/जाति/निवास Status',
-                    'eDistrict आवेदन स्थिति (SRN से)',
-                    Icons.verified_user_rounded,
-                    () => _open(context, const EdistrictStatusScreen()),
-                  ),
-                  _MenuEntry(
-                    'राजस्व अधिकारी संपर्क',
-                    'जिले की NIC डायरेक्टरी व हेल्पलाइन',
-                    Icons.contact_phone_rounded,
-                    () => _open(context, const OfficerContactsScreen()),
-                  ),
-                  _MenuEntry(
-                    'क्षेत्रफल कैलकुलेटर',
-                    'हेक्टेयर ↔ वर्ग मी. / एकड़ / बीघा / बिस्वा',
-                    Icons.calculate_rounded,
-                    () => _open(context, const ToolsScreen()),
-                  ),
-                  _MenuEntry(
-                    'सेटिंग / 8 थीम्स',
-                    'Liquid Glass थीम व कैश मैनेजमेंट',
-                    Icons.palette_rounded,
-                    () => _open(context, const SettingsScreen()),
-                  ),
-                ]),
-                const SizedBox(height: 22),
+                for (final sec in activeTab.sections) ...[
+                  _section(context, sec.key, sec.value),
+                  const SizedBox(height: 18),
+                ],
+                const SizedBox(height: 6),
                 Center(
                   child: Text(
-                    'अनऑफिशियल ऐप • स्रोत: upbhulekh.gov.in, igrsup.gov.in, vaad.up.gov.in, upbhunaksha.gov.in',
+                    'अनऑफिशियल ऐप • स्रोत: upbhulekh.gov.in, igrsup.gov.in, vaad.up.gov.in, upbhunaksha.gov.in, jansunwai.up.nic.in, data.gov.in',
                     style: TextStyle(fontSize: 12, color: p.textSecondary),
                     textAlign: TextAlign.center,
                   ),
@@ -399,6 +666,108 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _categoryTabGrid(
+    BuildContext context,
+    List<_HomeCategoryTab> tabs,
+    String activeId,
+  ) {
+    final p = ThemeScope.paletteOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 780
+            ? 4
+            : constraints.maxWidth >= 460
+                ? 2
+                : 1;
+        const spacing = 10.0;
+        final rows = <List<_HomeCategoryTab>>[];
+        for (var i = 0; i < tabs.length; i += cols) {
+          rows.add(tabs.sublist(i, (i + cols).clamp(0, tabs.length)));
+        }
+        return Column(
+          children: rows.asMap().entries.map((entry) {
+            final row = entry.value;
+            return Padding(
+              padding: EdgeInsets.only(bottom: entry.key < rows.length - 1 ? spacing : 0),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < cols; i++) ...[
+                      if (i > 0) const SizedBox(width: spacing),
+                      if (i < row.length)
+                        Expanded(
+                          child: Builder(
+                            builder: (_) {
+                              final tab = row[i];
+                              final selected = tab.id == activeId;
+                              return Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: selected
+                                      ? Border.all(color: p.accent, width: 1.7)
+                                      : Border.all(color: Colors.transparent, width: 1.7),
+                                ),
+                                child: GlassCard(
+                                  radius: 16,
+                                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                                  onTap: () => _selectTab(tab.id),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        tab.icon,
+                                        color: selected ? p.accent : p.textSecondary,
+                                        size: 21,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              '${tab.title} (${tab.itemCount})',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                                color: selected ? p.accent : p.textPrimary,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            const SizedBox(height: 1),
+                                            Text(
+                                              tab.subtitle,
+                                              style: TextStyle(
+                                                fontSize: 11.2,
+                                                color: p.textSecondary,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        )
+                      else
+                        const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
     );
   }
 
@@ -412,7 +781,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Text(
             heading,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: p.accent,
             ),
@@ -426,53 +795,79 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? 2
                     : 1;
             const spacing = 12.0;
-            final cardWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: items.map((e) {
-                return SizedBox(
-                  width: cardWidth,
-                  child: GlassCard(
-                    onTap: e.onTap,
-                    padding: const EdgeInsets.all(16),
+            final rows = <List<_MenuEntry>>[];
+            for (var i = 0; i < items.length; i += cols) {
+              rows.add(items.sublist(i, (i + cols).clamp(0, items.length)));
+            }
+            return Column(
+              children: rows.asMap().entries.map((entry) {
+                final row = entry.value;
+                return Padding(
+                  padding: EdgeInsets.only(bottom: entry.key < rows.length - 1 ? spacing : 0),
+                  child: IntrinsicHeight(
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: p.accent.withOpacity(0.14),
-                          ),
-                          child: Icon(e.icon, color: p.accent, size: 22),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                e.title,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: p.textPrimary,
+                        for (var i = 0; i < cols; i++) ...[
+                          if (i > 0) const SizedBox(width: spacing),
+                          if (i < row.length)
+                            Expanded(
+                              child: GlassCard(
+                                onTap: row[i].onTap,
+                                padding: const EdgeInsets.all(15),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(11),
+                                            color: p.accent.withOpacity(0.14),
+                                          ),
+                                          child: Icon(row[i].icon, color: p.accent, size: 21),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                row[i].title,
+                                                style: TextStyle(
+                                                  fontSize: 14.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: p.textPrimary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                row[i].subtitle,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: p.textSecondary,
+                                                ),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _PortalModeBadge(row[i].mode),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                e.subtitle,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: p.textSecondary,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
+                            )
+                          else
+                            const Expanded(child: SizedBox.shrink()),
+                        ],
                       ],
                     ),
                   ),

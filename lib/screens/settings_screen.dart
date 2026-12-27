@@ -119,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         leading: Icon(Icons.info_outline_rounded, color: p.accent),
                         title: Text('वर्ज़न', style: TextStyle(color: p.textPrimary)),
                         subtitle: Text(
-                          '1.1.$kCurrentAppBuild (Android Vrbx84/up-bhulekh से पोर्ट किया गया)',
+                          'UP Info Hub 1.1.$kCurrentAppBuild (Android Vrbx84/up-bhulekh से पोर्ट किया गया)',
                           style: TextStyle(color: p.textSecondary, fontSize: 12),
                         ),
                       ),
