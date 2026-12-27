@@ -178,7 +178,7 @@ class _VaultScreenState extends State<VaultScreen> {
   Future<void> _exportBackup({required bool asCsv}) async {
     try {
       final file = await RecordsVault.saveBackupToDownloads(asCsv: asCsv);
-      await WindowsFiles.revealInFolder(file.path);
+      await revealInFolder(file.path);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('बैकअप सेव हुआ: ${file.path}')),

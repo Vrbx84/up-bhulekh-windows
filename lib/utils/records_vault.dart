@@ -151,7 +151,7 @@ class RecordsVault {
   }
 
   static Future<File> saveBackupToDownloads({bool asCsv = false}) async {
-    final dir = await WindowsFiles.getDownloadsDir();
+    final dir = await getSafeDownloadsDir();
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
     final name = asCsv ? 'UP_Info_Hub_Vault_$stamp.csv' : 'UP_Info_Hub_Vault_$stamp.json';
     final file = File(p.join(dir.path, name));
