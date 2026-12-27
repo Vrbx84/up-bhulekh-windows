@@ -46,6 +46,8 @@ Visit **[Latest Release](https://github.com/Vrbx84/up-info-hub-windows/releases/
 | **ऑफ़लाइन टूल्स** | **75-District Land Units & Stamp Duty** | `Offline` | District-accurate Pucca/Kachcha Bigha, Biswa/Kattha, Dismil + Male (`7%`), Joint (`6.5%`), Female (`6%`) + `1%` registration fee estimator. |
 | **ऑफ़लाइन टूल्स** | **Saved Records Vault** | `Offline` | Cross-app 1-click bookmark archive with bilingual search, category filters, custom notes, and **JSON / Excel CSV backup & restore**. |
 | **सरकारी पोर्टल** | **Jansunwai, UP Police, eCourts & Hub** | `Native` / `Hybrid` / `Web` | Native IGRS tracker, copyable Police helplines, eCourts, PM-Kisan, FCS Ration, eDistrict, Family ID, Scholarship, SSPY Pension, Sewayojan, UPPCL, Voter ECI in WebView2. |
+| **शिक्षा व नौकरी (17)** | **Official Exam, Job & Scholarship Portals** | `Web` | 100% official `.gov.in` / `.nic.in` portals: `UPPRPB`, `UPSSSC`, `UPPSC`, `JEECUP`, `UPMSP`, `Sewayojan`, `SSC`, `UPSC`, `RRB Apply`, `NTA`, `IBPS`, `NCS`, `CBSE`, `UP Scholarship`, `NSP`, `NCERT`, `DIKSHA`. |
+| **रिज़ल्ट व यूनिवर्सिटी (42)** | **All-India Results & University Hub** | `Web` | 100% official: `upresults.nic.in`, `DigiLocker`, `boardresults.education.gov.in`, `CBSE Results`, `Employment News`, **7 UP Universities**, **6 Central Universities**, and **24 CISCE + State Board portals**. |
 
 ---
 
