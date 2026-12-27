@@ -368,6 +368,7 @@ class ThemeController extends ChangeNotifier {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: 'NotoSansDevanagari',
       colorScheme: scheme,
       scaffoldBackgroundColor: Colors.transparent,
       cardTheme: CardTheme(

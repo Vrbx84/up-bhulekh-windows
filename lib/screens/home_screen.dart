@@ -5,6 +5,7 @@
 ///  - Theme-aware Native / Hybrid / Web / Offline badges on every card
 ///  - Plain "नाम खोजें" bar (no example names) + Ctrl+K global bilingual popup
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
@@ -25,10 +26,12 @@ import 'package:up_bhulekh_windows/screens/tools_screen.dart';
 import 'package:up_bhulekh_windows/screens/up_police_screen.dart';
 import 'package:up_bhulekh_windows/screens/vaad_screen.dart';
 import 'package:up_bhulekh_windows/screens/varasat_screen.dart';
+import 'package:up_bhulekh_windows/screens/vault_screen.dart';
 import 'package:up_bhulekh_windows/screens/weather_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 enum _PortalMode {
@@ -76,7 +79,7 @@ class _PortalModeBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
-    final darkCard = p.cardTop.computeLuminance() < 0.4;
+    final darkCard = p.textPrimary.computeLuminance() > 0.5;
     late final Color bg;
     late final Color border;
     late final Color fg;
@@ -165,6 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<FavoriteOwner> _favOwners = [];
   UpdateInfo? _availableUpdate;
   int _alertCount = 0;
+  int _vaultCount = 0;
 
   @override
   void initState() {
@@ -177,11 +181,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final fv = await AppStore.loadFavoriteVillages();
     final fo = await AppStore.loadFavoriteOwners();
     final mk = await AppStore.loadMonitored();
+    final vt = await RecordsVault.loadAll();
     if (!mounted) return;
     setState(() {
       _favVillages = fv;
       _favOwners = fo;
       _alertCount = mk.where((m) => m.lastChanges.isNotEmpty).length;
+      _vaultCount = vt.length;
     });
   }
 
@@ -527,11 +533,18 @@ class _HomeScreenState extends State<HomeScreen> {
               () => _open(context, const IfscScreen()),
             ),
             _MenuEntry(
-              'क्षेत्रफल कैलकुलेटर',
-              'हेक्टेयर / एकड़ / बीघा',
+              'क्षेत्रफल व स्टाम्प कैलकुलेटर',
+              '75 जिले बीघा/बिस्वा + स्टाम्प ड्यूटी',
               Icons.calculate_rounded,
               _PortalMode.local,
               () => _open(context, const ToolsScreen()),
+            ),
+            _MenuEntry(
+              _vaultCount > 0 ? 'सेव्ड रिकॉर्ड्स वॉल्ट ($_vaultCount)' : 'सेव्ड रिकॉर्ड्स वॉल्ट',
+              'ऑफ़लाइन संग्रह, खोज व JSON/CSV बैकअप',
+              Icons.inventory_2_rounded,
+              _PortalMode.local,
+              () => _open(context, const VaultScreen()),
             ),
             _MenuEntry(
               'सेटिंग / थीम',
@@ -555,33 +568,56 @@ class _HomeScreenState extends State<HomeScreen> {
       orElse: () => categoryTabs.first,
     );
 
-    return Scaffold(
-      appBar: GlassAppBar(
-        title: 'UP Info Hub',
-        showBack: false,
-        actions: [
-          IconButton(
-            icon: Icon(Icons.search_rounded, color: p.bannerContent, size: 21),
-            tooltip: 'ग्लोबल खोज (Ctrl+K)',
-            onPressed: () => _openGlobalSearch(),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () => _selectTab('land'),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () => _selectTab('mandi'),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () => _selectTab('portals'),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () => _selectTab('tools'),
+        const SingleActivator(LogicalKeyboardKey.keyR, control: true): () => _loadDashboardData(),
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_globalSearchCtrl.text.isNotEmpty) {
+            setState(() => _globalSearchCtrl.clear());
+          }
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: GlassAppBar(
+            title: 'UP Info Hub',
+            showBack: false,
+            actions: [
+              IconButton(
+                icon: Icon(Icons.inventory_2_rounded, color: p.bannerContent, size: 20),
+                tooltip: 'सेव्ड रिकॉर्ड्स वॉल्ट',
+                onPressed: () => _open(context, const VaultScreen()),
+              ),
+              IconButton(
+                icon: Icon(Icons.search_rounded, color: p.bannerContent, size: 21),
+                tooltip: 'ग्लोबल खोज (Ctrl+K)',
+                onPressed: () => _openGlobalSearch(),
+              ),
+              IconButton(
+                icon: Icon(Icons.settings_rounded, color: p.bannerContent, size: 20),
+                tooltip: 'सेटिंग / थीम',
+                onPressed: () => _open(context, const SettingsScreen()),
+              ),
+            ],
           ),
-          IconButton(
-            icon: Icon(Icons.settings_rounded, color: p.bannerContent, size: 20),
-            tooltip: 'सेटिंग / थीम',
-            onPressed: () => _open(context, const SettingsScreen()),
-          ),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1020),
-          child: SingleChildScrollView(
-            key: const PageStorageKey<String>('home_scroll'),
-            controller: _scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          body: LayoutBuilder(
+            builder: (context, viewport) {
+              final wideDesktop = viewport.maxWidth >= 1020;
+              final mainContent = Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1020),
+                  child: SingleChildScrollView(
+                    key: const PageStorageKey<String>('home_scroll'),
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                 if (_availableUpdate != null) ...[
                   GlassCard(
                     radius: 14,
@@ -691,9 +727,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                // Scalable Category Folder Tabs
-                _categoryTabGrid(context, categoryTabs, activeTab.id),
-                const SizedBox(height: 18),
+                if (!wideDesktop) ...[
+                  _categoryTabGrid(context, categoryTabs, activeTab.id),
+                  const SizedBox(height: 18),
+                ],
                 for (final sec in activeTab.sections) ...[
                   _section(context, sec.key, sec.value),
                   const SizedBox(height: 18),
@@ -708,6 +745,138 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      );
+      if (!wideDesktop) return mainContent;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            width: 244,
+            margin: const EdgeInsets.fromLTRB(16, 14, 0, 16),
+            child: GlassCard(
+              radius: 20,
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text(
+                      'श्रेणियाँ (Ctrl+1..4)',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (var idx = 0; idx < categoryTabs.length; idx++) ...[
+                    Builder(
+                      builder: (_) {
+                        final t = categoryTabs[idx];
+                        final sel = t.id == activeTab.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _selectTab(t.id),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                color: sel ? p.accent.withOpacity(0.18) : Colors.transparent,
+                                border: Border.all(
+                                  color: sel ? p.accent.withOpacity(0.6) : Colors.transparent,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    t.icon,
+                                    size: 19,
+                                    color: sel ? p.accent : p.textSecondary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      '${t.title} (${t.itemCount})',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                                        color: sel ? p.accent : p.textPrimary,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                  const Divider(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    child: Text(
+                      'त्वरित टूल्स',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    leading: Icon(Icons.search_rounded, size: 19, color: p.accent),
+                    title: Text('ग्लोबल खोज', style: TextStyle(fontSize: 13, color: p.textPrimary)),
+                    trailing: Text('Ctrl+K', style: TextStyle(fontSize: 10.5, color: p.textSecondary)),
+                    onTap: () => _openGlobalSearch(),
+                  ),
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    leading: Icon(Icons.inventory_2_rounded, size: 19, color: p.accent),
+                    title: Text(
+                      _vaultCount > 0 ? 'वॉल्ट ($_vaultCount)' : 'सेव्ड वॉल्ट',
+                      style: TextStyle(fontSize: 13, color: p.textPrimary),
+                    ),
+                    onTap: () => _open(context, const VaultScreen()),
+                  ),
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    leading: Icon(Icons.notifications_active_rounded, size: 19, color: p.accent),
+                    title: Text(
+                      _alertCount > 0 ? 'मॉनिटर ($_alertCount)' : 'मॉनिटर',
+                      style: TextStyle(fontSize: 13, color: p.textPrimary),
+                    ),
+                    onTap: () => _open(context, const MonitorScreen()),
+                  ),
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Text(
+                      'Ctrl+R: रिफ्रेश • Esc: साफ़',
+                      style: TextStyle(fontSize: 10.5, color: p.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(child: mainContent),
+        ],
+      );
+            },
           ),
         ),
       ),

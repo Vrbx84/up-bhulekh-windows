@@ -7,7 +7,9 @@ import 'package:up_bhulekh_windows/main.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
 import 'package:up_bhulekh_windows/utils/csv_export.dart';
+import 'package:up_bhulekh_windows/utils/district_land_units.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
+import 'package:up_bhulekh_windows/utils/records_vault.dart';
 
 void main() {
   testWidgets('UpBhulekhApp renders UP Info Hub dashboard with category tabs and badges',
@@ -125,5 +127,47 @@ void main() {
     expect(csv.startsWith('\uFEFF'), isTrue);
     expect(csv.contains('असगर अली'), isTrue);
     expect(csv.contains('"मोहम्मद, खान"'), isTrue);
+  });
+
+  test('DistrictLandUnits covers all 75 UP districts and estimates stamp duty', () {
+    expect(DistrictLandUnits.all.length, 75);
+    final pratapgarh = DistrictLandUnits.byCode('173');
+    expect(pratapgarh.districtEnglish, 'Pratapgarh');
+    expect(pratapgarh.hectareToPuccaBigha, closeTo(3.9537, 0.01));
+    expect(pratapgarh.hectareToKachchaBigha, closeTo(11.861, 0.05));
+
+    final female = DistrictLandUnits.estimateStampDuty(
+      marketValueInr: 1000000,
+      femaleBuyer: true,
+    );
+    expect(female['stampRatePercent'], closeTo(6.0, 0.01));
+    expect(female['stampDuty'], closeTo(60000, 1));
+    expect(female['registrationFee'], closeTo(10000, 1));
+    expect(female['total'], closeTo(70000, 1));
+  });
+
+  test('RecordsVault adds, exports JSON/CSV, imports, and deletes entries', () async {
+    SharedPreferences.setMockInitialValues({});
+    final saved = await RecordsVault.add(
+      category: 'khatauni',
+      title: 'गाटा 551 कंसा पट्टी',
+      subtitle: 'खाता 00152',
+      details: 'कुल क्षेत्रफल 0.6030 हेक्टेयर',
+    );
+    expect((await RecordsVault.loadAll()).length, 1);
+
+    final jsonStr = await RecordsVault.exportJsonString();
+    expect(jsonStr.contains('गाटा 551 कंसा पट्टी'), isTrue);
+
+    final csvStr = await RecordsVault.exportCsvString();
+    expect(csvStr.startsWith('\uFEFF'), isTrue);
+    expect(csvStr.contains('खतौनी'), isTrue);
+
+    await RecordsVault.deleteById(saved.id);
+    expect((await RecordsVault.loadAll()).isEmpty, isTrue);
+
+    final restored = await RecordsVault.importFromJsonString(jsonStr);
+    expect(restored, 1);
+    expect((await RecordsVault.loadAll()).length, 1);
   });
 }

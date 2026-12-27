@@ -40,6 +40,20 @@ jobs:
               Remove-Item "test/widget_test.dart" -Force
             }
           }
+          # Patch Windows runner titlebar and Runner.rc metadata to UP Info Hub
+          if (Test-Path "windows/runner/main.cpp") {
+            $mainCpp = Get-Content "windows/runner/main.cpp" -Raw
+            $mainCpp = $mainCpp -replace 'L"up_bhulekh_windows"', 'L"UP Info Hub"'
+            Set-Content "windows/runner/main.cpp" $mainCpp -NoNewline
+            Write-Host "Patched windows/runner/main.cpp titlebar -> UP Info Hub"
+          }
+          if (Test-Path "windows/runner/Runner.rc") {
+            $rc = Get-Content "windows/runner/Runner.rc" -Raw
+            $rc = $rc -replace '"up_bhulekh_windows\.exe"', '"UP-Info-Hub.exe"'
+            $rc = $rc -replace '"up_bhulekh_windows"', '"UP Info Hub"'
+            Set-Content "windows/runner/Runner.rc" $rc -NoNewline
+            Write-Host "Patched windows/runner/Runner.rc metadata -> UP Info Hub"
+          }
           # Apply UP Info Hub icon to Windows runner executable & installer
           if (Test-Path "assets/icon.png") {
             Add-Type -AssemblyName System.Drawing
