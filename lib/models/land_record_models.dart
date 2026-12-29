@@ -205,6 +205,13 @@ class SroOffice {
   final String name;
 
   const SroOffice(this.code, this.name);
+
+  Map<String, dynamic> toJson() => {'code': code, 'name': name};
+
+  factory SroOffice.fromJson(Map<String, dynamic> json) => SroOffice(
+        json['code']?.toString() ?? '',
+        json['name']?.toString() ?? '',
+      );
 }
 
 class IgrsVillage {
@@ -212,6 +219,13 @@ class IgrsVillage {
   final String name;
 
   const IgrsVillage(this.code, this.name);
+
+  Map<String, dynamic> toJson() => {'code': code, 'name': name};
+
+  factory IgrsVillage.fromJson(Map<String, dynamic> json) => IgrsVillage(
+        json['code']?.toString() ?? '',
+        json['name']?.toString() ?? '',
+      );
 }
 
 class RegistryRow {
@@ -268,6 +282,18 @@ class NakshaPlace {
   final String nameEn;
 
   const NakshaPlace(this.code, this.name, this.nameEn);
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'name': name,
+        'nameEn': nameEn,
+      };
+
+  factory NakshaPlace.fromJson(Map<String, dynamic> json) => NakshaPlace(
+        json['code']?.toString() ?? '',
+        json['name']?.toString() ?? '',
+        json['nameEn']?.toString() ?? '',
+      );
 }
 
 class VaadOption {
@@ -283,6 +309,16 @@ class VaadRow {
   final String? detailUrl;
 
   const VaadRow(this.cells, this.detailUrl);
+
+  Map<String, dynamic> toJson() => {
+        'cells': cells,
+        'detailUrl': detailUrl,
+      };
+
+  factory VaadRow.fromJson(Map<String, dynamic> json) => VaadRow(
+        (json['cells'] as List? ?? []).map((e) => e.toString()).toList(),
+        json['detailUrl']?.toString(),
+      );
 }
 
 class VaadResult {
@@ -290,13 +326,41 @@ class VaadResult {
   final List<VaadRow> rows;
   final String? totalText;
   final String? message;
+  final bool fromCache;
+  final int savedAtMs;
 
   const VaadResult({
     required this.headers,
     required this.rows,
     this.totalText,
     this.message,
+    this.fromCache = false,
+    this.savedAtMs = 0,
   });
+
+  Map<String, dynamic> toJson() => {
+        'headers': headers,
+        'rows': rows.map((r) => r.toJson()).toList(),
+        'totalText': totalText,
+        'message': message,
+      };
+
+  factory VaadResult.fromJson(
+    Map<String, dynamic> json, {
+    bool fromCache = false,
+    int savedAtMs = 0,
+  }) =>
+      VaadResult(
+        headers: (json['headers'] as List? ?? []).map((e) => e.toString()).toList(),
+        rows: (json['rows'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => VaadRow.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        totalText: json['totalText']?.toString(),
+        message: json['message']?.toString(),
+        fromCache: fromCache,
+        savedAtMs: savedAtMs,
+      );
 }
 
 class VaadDetail {
@@ -304,6 +368,19 @@ class VaadDetail {
   final String text;
 
   const VaadDetail(this.pairs, this.text);
+
+  Map<String, dynamic> toJson() => {
+        'pairs': pairs.map((e) => {'k': e.key, 'v': e.value}).toList(),
+        'text': text,
+      };
+
+  factory VaadDetail.fromJson(Map<String, dynamic> json) => VaadDetail(
+        (json['pairs'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => MapEntry(e['k']?.toString() ?? '', e['v']?.toString() ?? ''))
+            .toList(),
+        json['text']?.toString() ?? '',
+      );
 }
 
 /// Area conversion utility (UP approximate Bigha = 3.95369 per hectare).

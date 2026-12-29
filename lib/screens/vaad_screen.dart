@@ -1,10 +1,13 @@
 /// Real RCCMS Vaad Screen — wired to vaad.up.gov.in ASP.NET WebForms client.
 /// Supports Case No, Gata-wise (district->tehsil->pargana->village), and Party Name modes.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
 
@@ -64,11 +67,13 @@ class _VaadScreenState extends State<VaadScreen> {
   bool _loading = false;
   String _loadingText = 'लोड हो रहा है...';
   String? _error;
+  List<({String key, String label, int savedAtMs, int sizeBytes})> _recent = const [];
 
   @override
   void initState() {
     super.initState();
     _mode = widget.initialMode;
+    _loadRecent();
     if (widget.initialGata != null && widget.initialGata!.trim().isNotEmpty) {
       _gataCtrl.text = widget.initialGata!.trim();
     }
@@ -77,6 +82,27 @@ class _VaadScreenState extends State<VaadScreen> {
     }
     if (_mode == VaadApi.modeGata) _initGata(autoMatch: widget.initialDistrictName != null);
     if (_mode == VaadApi.modeParty) _initParty();
+  }
+
+  Future<void> _loadRecent() async {
+    final items = await OfflineCache.instance.recentHeaders('vaad', limit: 8);
+    if (mounted) setState(() => _recent = items);
+  }
+
+  Future<void> _openRecent(String key) async {
+    final entry = await OfflineCache.instance.get(key);
+    if (entry == null || !mounted) return;
+    try {
+      final res = VaadResult.fromJson(
+        Map<String, dynamic>.from(jsonDecode(entry.payload) as Map),
+        fromCache: true,
+        savedAtMs: entry.savedAtMs,
+      );
+      setState(() {
+        _result = res;
+        _error = null;
+      });
+    } catch (_) {}
   }
 
   VaadOption? _bestVaadMatch(List<VaadOption> options, String? target) {
@@ -206,6 +232,7 @@ class _VaadScreenState extends State<VaadScreen> {
         );
       }
       if (mounted) setState(() => _result = res);
+      await _loadRecent();
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
@@ -325,6 +352,27 @@ class _VaadScreenState extends State<VaadScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (_recent.isNotEmpty) ...[
+                  Text(
+                    'हाल ही में देखे गए (ऑफ़लाइन)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.accent),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _recent
+                        .map(
+                          (item) => ActionChip(
+                            avatar: const Icon(Icons.history_rounded, size: 15),
+                            label: Text(item.label.isEmpty ? item.key : item.label),
+                            onPressed: () => _openRecent(item.key),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 if (_loading) LoadingBanner(text: _loadingText),
                 if (_error != null) ...[
                   const SizedBox(height: 8),
@@ -332,6 +380,13 @@ class _VaadScreenState extends State<VaadScreen> {
                 ],
                 if (_result != null) ...[
                   const SizedBox(height: 14),
+                  if (_result!.fromCache && _result!.savedAtMs > 0) ...[
+                    OfflineDataBadge(
+                      savedAtMs: _result!.savedAtMs,
+                      onRefresh: _loading ? null : _search,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (_result!.totalText != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),

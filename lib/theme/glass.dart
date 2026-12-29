@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class GlassBackdrop extends StatelessWidget {
   final Widget child;
@@ -422,6 +423,66 @@ class ErrorBanner extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Compact pill indicating data is served from the local offline cache.
+class OfflineDataBadge extends StatelessWidget {
+  final int savedAtMs;
+  final VoidCallback? onRefresh;
+
+  const OfflineDataBadge({
+    super.key,
+    required this.savedAtMs,
+    this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ThemeScope.paletteOf(context);
+    final bg = p.isDark ? const Color(0x2EF59E0B) : const Color(0x1FB45309);
+    final border = p.isDark ? const Color(0x73F59E0B) : const Color(0x55B45309);
+    final fg = p.isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(50),
+            border: Border.all(color: border, width: 0.9),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.offline_pin_rounded, size: 14, color: fg),
+              const SizedBox(width: 5),
+              Text(
+                OfflineCache.offlinePillLabel(savedAtMs),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (onRefresh != null)
+          TextButton.icon(
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh_rounded, size: 15),
+            label: const Text('लाइव रिफ्रेश', style: TextStyle(fontSize: 12)),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            ),
+          ),
+      ],
     );
   }
 }

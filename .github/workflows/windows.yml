@@ -49,10 +49,9 @@ jobs:
           }
           if (Test-Path "windows/runner/Runner.rc") {
             $rc = Get-Content "windows/runner/Runner.rc" -Raw
-            $rc = $rc -replace '"up_bhulekh_windows\.exe"', '"UP-Info-Hub.exe"'
-            $rc = $rc -replace '"up_bhulekh_windows"', '"UP Info Hub"'
+            $rc = $rc -replace '"up_bhulekh_windows"(?!\.exe)', '"UP Info Hub"'
             Set-Content "windows/runner/Runner.rc" $rc -NoNewline
-            Write-Host "Patched windows/runner/Runner.rc metadata -> UP Info Hub"
+            Write-Host "Patched windows/runner/Runner.rc metadata -> UP Info Hub (OriginalFilename preserved: up_bhulekh_windows.exe)"
           }
           # Apply UP Info Hub icon to Windows runner executable & installer
           if (Test-Path "assets/icon.png") {
@@ -150,7 +149,15 @@ jobs:
           if (-not (Test-Path "UP-Bhulekh-Setup.exe")) {
             throw "UP-Bhulekh-Setup.exe was not generated!"
           }
-          Get-Item "UP-Bhulekh-Setup.exe", "up-info-hub-windows.zip" | Select-Object Name, Length
+          $sums = @()
+          foreach ($artifact in @("UP-Bhulekh-Setup.exe", "up-info-hub-windows.zip")) {
+            $h = (Get-FileHash -Path $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sums += "$h  $artifact"
+          }
+          $sums | Set-Content -Path "SHA256SUMS.txt" -Encoding ASCII
+          Write-Host "Generated SHA256SUMS.txt:"
+          Get-Content "SHA256SUMS.txt"
+          Get-Item "UP-Bhulekh-Setup.exe", "up-info-hub-windows.zip", "SHA256SUMS.txt" | Select-Object Name, Length
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
@@ -159,6 +166,7 @@ jobs:
           path: |
             UP-Bhulekh-Setup.exe
             up-info-hub-windows.zip
+            SHA256SUMS.txt
 
       - name: Upload release asset
         uses: softprops/action-gh-release@v2
@@ -167,10 +175,12 @@ jobs:
           files: |
             UP-Bhulekh-Setup.exe
             up-info-hub-windows.zip
+            SHA256SUMS.txt
           tag_name: v${{ github.run_number }}
           name: "Windows Build ${{ github.run_number }}"
           body: |
-            Automated Windows release build of UP Info Hub (Unofficial) — Full Offline Pro Edition.
+            Automated Windows release build of UP Info Hub (Unofficial) — Offline-First + Background Live Sync Edition.
             - **UP-Bhulekh-Setup.exe** — Installable setup wizard (Start Menu + optional Desktop shortcut + WebView2 auto-check + Uninstaller)
             - **up-info-hub-windows.zip** — Portable archive (extract all and run `up_bhulekh_windows.exe`)
+            - **SHA256SUMS.txt** — SHA-256 integrity checksums for both release files
           generate_release_notes: true

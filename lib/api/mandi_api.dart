@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class MandiState {
   final String hindi;
@@ -87,6 +88,8 @@ class MandiApi {
   static const String _keyApiKey = 'mandi_api_key';
   static const String _keyCachePrefix = 'mandi_cache_';
   static const String _keyState = 'mandi_selected_state';
+  static const String _keyDistrict = 'mandi_selected_district';
+  static const String _cacheCategory = 'mandi';
 
   // Official data.gov.in public sample key (limited to 10 records per query).
   static const String _publicSampleKey =
@@ -179,26 +182,105 @@ class MandiApi {
     await prefs.setString(_keyApiKey, key.trim());
   }
 
-  static Future<MandiResult?> loadCache(String state) async {
+  static String cacheKeyFor(
+    String state, {
+    String district = '',
+    String commodity = '',
+  }) {
+    final s = state.trim().toLowerCase();
+    final d = district.trim().toLowerCase();
+    final c = commodity.trim().toLowerCase();
+    if (d.isEmpty && c.isEmpty) return 'mandi:$s';
+    return 'mandi:$s|$d|$c';
+  }
+
+  static Future<String> loadSavedDistrict() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return (prefs.getString(_keyDistrict) ?? '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<void> saveSelectedDistrict(String district) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyDistrict, district.trim());
+    } catch (_) {}
+  }
+
+  static Future<void> clearCache() async {
+    await OfflineCache.instance.clearCategory(_cacheCategory);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keys = prefs.getKeys().where((k) => k.startsWith(_keyCachePrefix)).toList();
+      for (final k in keys) {
+        await prefs.remove(k);
+      }
+    } catch (_) {}
+  }
+
+  static Future<MandiResult?> loadCache(
+    String state, {
+    String district = '',
+    String commodity = '',
+  }) async {
+    final exactKey = cacheKeyFor(state, district: district, commodity: commodity);
+    final exactEntry = await OfflineCache.instance.get(exactKey);
+    if (exactEntry != null) {
+      final parsed = _decodeCached(exactEntry.payload, exactEntry.savedAtMs);
+      if (parsed != null) return parsed;
+    }
+    // State-level fallback when district/commodity cache does not exist yet.
+    if (district.trim().isNotEmpty || commodity.trim().isNotEmpty) {
+      final stateEntry = await OfflineCache.instance.get(cacheKeyFor(state));
+      if (stateEntry != null) {
+        final parsed = _decodeCached(stateEntry.payload, stateEntry.savedAtMs);
+        if (parsed != null) return parsed;
+      }
+    }
+    // Legacy SharedPreferences fallback
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('$_keyCachePrefix${state.toLowerCase()}');
       if (raw == null || raw.isEmpty) return null;
+      return _decodeCached(raw, 0);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static MandiResult? _decodeCached(String raw, int fallbackSavedMs) {
+    try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       final res = parseResultJson(
         raw,
         isSampleKey: map['is_sample_key'] == true,
         fromCache: true,
       );
-      return res.records.isEmpty ? null : res;
+      if (res.records.isEmpty) return null;
+      if (res.fetchedAtMillis > 0) return res;
+      return MandiResult(
+        records: res.records,
+        total: res.total,
+        updatedDate: res.updatedDate,
+        isSampleKey: res.isSampleKey,
+        fetchedAtMillis: fallbackSavedMs,
+        fromCache: true,
+      );
     } catch (_) {
       return null;
     }
   }
 
-  static Future<void> _saveCache(String state, MandiResult result) async {
+  static Future<void> _saveCache(
+    String state,
+    MandiResult result, {
+    String district = '',
+    String commodity = '',
+  }) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
       final encoded = jsonEncode({
         'total': result.total,
         'updated_date': result.updatedDate,
@@ -206,7 +288,19 @@ class MandiApi {
         'fetched_at': result.fetchedAtMillis,
         'records': result.records.map((r) => r.toJson()).toList(),
       });
-      await prefs.setString('$_keyCachePrefix${state.toLowerCase()}', encoded);
+      final label = district.trim().isEmpty
+          ? state
+          : '$state • ${district.trim()}';
+      await OfflineCache.instance.put(
+        _cacheCategory,
+        cacheKeyFor(state, district: district, commodity: commodity),
+        encoded,
+        label: label,
+      );
+      if (district.trim().isEmpty && commodity.trim().isEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('$_keyCachePrefix${state.toLowerCase()}', encoded);
+      }
     } catch (_) {}
   }
 
@@ -251,8 +345,13 @@ class MandiApi {
         throw StateError('HTTP ${resp.statusCode}: डेटा लोड नहीं हो पाया');
       }
       final result = parseResultJson(body, isSampleKey: isSampleKey, fromCache: false);
-      if (district.trim().isEmpty && commodity.trim().isEmpty && result.records.isNotEmpty) {
-        await _saveCache(state, result);
+      if (result.records.isNotEmpty) {
+        await _saveCache(
+          state,
+          result,
+          district: district,
+          commodity: commodity,
+        );
       }
       return result;
     } finally {

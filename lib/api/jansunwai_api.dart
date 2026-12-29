@@ -17,15 +17,40 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class JansunwaiResult {
   final List<MapEntry<String, String>> pairs;
   final String fullText;
+  final bool fromCache;
+  final int savedAtMs;
 
   const JansunwaiResult({
     required this.pairs,
     required this.fullText,
+    this.fromCache = false,
+    this.savedAtMs = 0,
   });
+
+  Map<String, dynamic> toJson() => {
+        'pairs': pairs.map((e) => {'k': e.key, 'v': e.value}).toList(),
+        'fullText': fullText,
+      };
+
+  factory JansunwaiResult.fromJson(
+    Map<String, dynamic> m, {
+    bool fromCache = false,
+    int savedAtMs = 0,
+  }) =>
+      JansunwaiResult(
+        pairs: (m['pairs'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => MapEntry(e['k']?.toString() ?? '', e['v']?.toString() ?? ''))
+            .toList(),
+        fullText: m['fullText']?.toString() ?? '',
+        fromCache: fromCache,
+        savedAtMs: savedAtMs,
+      );
 }
 
 class JansunwaiSession {
@@ -184,7 +209,39 @@ class JansunwaiSession {
       },
     );
     final html = await _getText(detailUri);
-    return parseComplaintHtml(html);
+    final result = parseComplaintHtml(html);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (result.pairs.isNotEmpty || result.fullText.trim().isNotEmpty) {
+      await OfflineCache.instance.put(
+        'jansunwai',
+        'jansunwai:$cleanCode|$cleanMob',
+        jsonEncode(result.toJson()),
+        label: '$cleanCode ($cleanMob)',
+      );
+    }
+    return JansunwaiResult(
+      pairs: result.pairs,
+      fullText: result.fullText,
+      fromCache: false,
+      savedAtMs: now,
+    );
+  }
+
+  static Future<JansunwaiResult?> loadCached(String complaintCode, String mobile) async {
+    final cleanCode = complaintCode.trim();
+    final cleanMob = mobile.trim();
+    if (cleanCode.isEmpty) return null;
+    final entry = await OfflineCache.instance.get('jansunwai:$cleanCode|$cleanMob');
+    if (entry == null) return null;
+    try {
+      return JansunwaiResult.fromJson(
+        Map<String, dynamic>.from(jsonDecode(entry.payload) as Map),
+        fromCache: true,
+        savedAtMs: entry.savedAtMs,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   static JansunwaiResult parseComplaintHtml(String html) {

@@ -173,9 +173,20 @@ class BhulekhApi {
     unawaited(_ensureLogin().catchError((_) {}));
   }
 
+  /// Clear cached API responses only, preserving the active JWT session.
+  Future<void> clearApiCacheOnly() async {
+    _memCache.clear();
+    try {
+      if (_cacheDir != null && await _cacheDir!.exists()) {
+        await _cacheDir!.delete(recursive: true);
+        await _cacheDir!.create(recursive: true);
+      }
+    } catch (_) {}
+  }
+
   /// Clear cached API responses and JWT.
   Future<void> clearCache() async {
-    _memCache.clear();
+    await clearApiCacheOnly();
     _jwt = null;
     _jwtExpMs = 0;
     _hashed = '';
@@ -184,12 +195,27 @@ class BhulekhApi {
       await prefs.remove('bhulekh_api_jwt');
       await prefs.remove('bhulekh_api_jwt_exp');
     } catch (_) {}
+  }
+
+  /// Returns item count and byte size of `apicache/` disk responses.
+  Future<({int itemCount, int totalBytes})> cacheStats() async {
+    await init();
+    final dir = _cacheDir;
+    if (dir == null || !await dir.exists()) {
+      return (itemCount: 0, totalBytes: 0);
+    }
+    var count = 0;
+    var bytes = 0;
     try {
-      if (_cacheDir != null && await _cacheDir!.exists()) {
-        await _cacheDir!.delete(recursive: true);
-        await _cacheDir!.create(recursive: true);
+      await for (final ent in dir.list()) {
+        if (ent is File && ent.path.endsWith('.txt')) {
+          final st = await ent.stat();
+          count++;
+          bytes += st.size;
+        }
       }
     } catch (_) {}
+    return (itemCount: count, totalBytes: bytes);
   }
 
   // ---- Crypto (matches portal JS & BhulekhApi.kt) ----
@@ -476,9 +502,15 @@ class BhulekhApi {
         return cached.text;
       }
     }
-    final text = await _call(path, fields);
-    await _writeCache(key, text, disk);
-    return text;
+    try {
+      final text = await _call(path, fields);
+      await _writeCache(key, text, disk);
+      return text;
+    } catch (_) {
+      // Offline-Fallback: return expired cached entry rather than failing.
+      if (cached != null) return cached.text;
+      rethrow;
+    }
   }
 
   // ---- Prefetch helpers ----

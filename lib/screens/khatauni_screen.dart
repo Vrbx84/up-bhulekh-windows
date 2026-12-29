@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
@@ -1017,10 +1018,18 @@ class _RorPopupDialogState extends State<_RorPopupDialog> {
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
     final d = _detail;
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780, maxHeight: 680),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): () {
+          if (d != null && !_pdfBusy) _saveOriginalPdf();
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 780, maxHeight: 680),
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -1224,6 +1233,8 @@ class _RorPopupDialogState extends State<_RorPopupDialog> {
               ],
             ),
           ),
+        ),
+      ),
         ),
       ),
     );

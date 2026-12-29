@@ -1,9 +1,12 @@
 /// Native Varasat (वरासत स्थिति) screen over rccms.up.gov.in/varasat_api.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:up_bhulekh_windows/api/varasat_api.dart';
 import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class VarasatScreen extends StatefulWidget {
   const VarasatScreen({super.key});
@@ -19,6 +22,20 @@ class _VarasatScreenState extends State<VarasatScreen> {
   String? _error;
   bool _searched = false;
   List<VarasatApplication> _results = const [];
+  bool _fromCache = false;
+  int _savedAtMs = 0;
+  List<({String key, String label, int savedAtMs, int sizeBytes})> _recent = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRecent();
+  }
+
+  Future<void> _loadRecent() async {
+    final items = await OfflineCache.instance.recentHeaders('varasat', limit: 8);
+    if (mounted) setState(() => _recent = items);
+  }
 
   @override
   void dispose() {
@@ -37,7 +54,7 @@ class _VarasatScreenState extends State<VarasatScreen> {
     );
   }
 
-  Future<void> _search() async {
+  Future<void> _search({bool forceRefresh = false}) async {
     final q = _caseCtrl.text.trim();
     if (q.isEmpty || _loading) return;
     setState(() {
@@ -46,14 +63,22 @@ class _VarasatScreenState extends State<VarasatScreen> {
       _error = null;
       _searched = false;
       _results = const [];
+      _fromCache = false;
+      _savedAtMs = 0;
     });
     try {
-      final rows = await VarasatApi.instance.searchApplications(q);
+      final res = await VarasatApi.instance.searchApplicationsWithCache(
+        q,
+        forceRefresh: forceRefresh,
+      );
       if (!mounted) return;
       setState(() {
-        _results = rows;
+        _results = res.rows;
+        _fromCache = res.fromCache;
+        _savedAtMs = res.savedAtMs;
         _searched = true;
       });
+      await _loadRecent();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -63,6 +88,26 @@ class _VarasatScreenState extends State<VarasatScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _openRecent(String cacheKey, String label) async {
+    final entry = await OfflineCache.instance.get(cacheKey);
+    if (entry == null || !mounted) return;
+    try {
+      final arr = jsonDecode(entry.payload) as List<dynamic>;
+      final rows = arr
+          .whereType<Map>()
+          .map((e) => VarasatApplication.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      setState(() {
+        _caseCtrl.text = label;
+        _results = rows;
+        _fromCache = true;
+        _savedAtMs = entry.savedAtMs;
+        _searched = true;
+        _error = null;
+      });
+    } catch (_) {}
   }
 
   Future<void> _openDetail(VarasatApplication app) async {
@@ -139,7 +184,7 @@ class _VarasatScreenState extends State<VarasatScreen> {
                                 onPressed:
                                     _caseCtrl.text.trim().isEmpty || _loading
                                         ? null
-                                        : _search,
+                                        : () => _search(),
                                 icon: const Icon(Icons.search_rounded),
                                 label: const Text('आवेदन खोजें'),
                               ),
@@ -167,13 +212,34 @@ class _VarasatScreenState extends State<VarasatScreen> {
                     ],
                   ),
                 ),
+                if (_recent.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'हाल ही में देखे गए (ऑफ़लाइन)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.accent),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _recent
+                        .map(
+                          (item) => ActionChip(
+                            avatar: const Icon(Icons.history_rounded, size: 15),
+                            label: Text(item.label.isEmpty ? item.key : item.label),
+                            onPressed: () => _openRecent(item.key, item.label),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
                 if (_loading) ...[
                   const SizedBox(height: 14),
                   LoadingBanner(text: _loadingText),
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: 14),
-                  ErrorBanner(message: _error!, onRetry: _search),
+                  ErrorBanner(message: _error!, onRetry: () => _search(forceRefresh: true)),
                 ],
                 if (_searched && _results.isEmpty) ...[
                   const SizedBox(height: 14),
@@ -202,6 +268,13 @@ class _VarasatScreenState extends State<VarasatScreen> {
                 ],
                 if (_results.isNotEmpty) ...[
                   const SizedBox(height: 16),
+                  if (_fromCache && _savedAtMs > 0) ...[
+                    OfflineDataBadge(
+                      savedAtMs: _savedAtMs,
+                      onRefresh: _loading ? null : () => _search(forceRefresh: true),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Text(
                     'मिले आवेदन (${_results.length})',
                     style: TextStyle(

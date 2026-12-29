@@ -1,6 +1,7 @@
 /// Native Daily Mandi Rate Screen (Agmarknet / data.gov.in).
 /// Liquid Glass Windows desktop port of Android MandiRate.kt.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:up_bhulekh_windows/api/mandi_api.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
@@ -17,6 +18,7 @@ class MandiRateScreen extends StatefulWidget {
 class _MandiRateScreenState extends State<MandiRateScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _districtCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
 
   MandiState _state = MandiApi.states.first;
   MandiResult? _result;
@@ -33,15 +35,18 @@ class _MandiRateScreenState extends State<MandiRateScreen> {
   void dispose() {
     _searchCtrl.dispose();
     _districtCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
   Future<void> _bootstrap() async {
     final saved = await MandiApi.loadSavedState();
-    final cached = await MandiApi.loadCache(saved.english);
+    final savedDist = await MandiApi.loadSavedDistrict();
+    final cached = await MandiApi.loadCache(saved.english, district: savedDist);
     if (!mounted) return;
     setState(() {
       _state = saved;
+      _districtCtrl.text = savedDist;
       _result = cached;
     });
     await _loadRates();
@@ -53,12 +58,13 @@ class _MandiRateScreenState extends State<MandiRateScreen> {
       _error = null;
     });
     final dist = _districtCtrl.text.trim();
+    await MandiApi.saveSelectedDistrict(dist);
     try {
       final res = await MandiApi.fetchRates(state: _state.english, district: dist);
       if (!mounted) return;
       setState(() => _result = res);
     } catch (_) {
-      final cached = dist.isEmpty ? await MandiApi.loadCache(_state.english) : null;
+      final cached = await MandiApi.loadCache(_state.english, district: dist);
       if (!mounted) return;
       setState(() {
         if (cached != null) {
@@ -82,7 +88,10 @@ class _MandiRateScreenState extends State<MandiRateScreen> {
     );
     if (picked == null) return;
     await MandiApi.saveSelectedState(picked);
-    final cached = await MandiApi.loadCache(picked.english);
+    final cached = await MandiApi.loadCache(
+      picked.english,
+      district: _districtCtrl.text.trim(),
+    );
     if (!mounted) return;
     setState(() {
       _state = picked;
@@ -115,8 +124,15 @@ class _MandiRateScreenState extends State<MandiRateScreen> {
           r.variety.toLowerCase().contains(q);
     }).toList();
 
-    return Scaffold(
-      appBar: GlassAppBar(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            _searchFocus.requestFocus(),
+      },
+      child: Focus(
+        autofocus: false,
+        child: Scaffold(
+          appBar: GlassAppBar(
         title: 'मंडी भाव (दैनिक)',
         actions: [
           IconButton(
@@ -160,6 +176,7 @@ class _MandiRateScreenState extends State<MandiRateScreen> {
                         Expanded(
                           child: TextField(
                             controller: _searchCtrl,
+                            focusNode: _searchFocus,
                             onChanged: (_) => setState(() {}),
                             decoration: const InputDecoration(
                               isDense: true,
@@ -207,6 +224,13 @@ class _MandiRateScreenState extends State<MandiRateScreen> {
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(_error!, style: TextStyle(color: p.accent, fontSize: 13)),
+              ],
+              if (_result != null && _result!.fromCache && _result!.fetchedAtMillis > 0) ...[
+                const SizedBox(height: 8),
+                OfflineDataBadge(
+                  savedAtMs: _result!.fetchedAtMillis,
+                  onRefresh: _loading ? null : _loadRates,
+                ),
               ],
               if (_result?.updatedDate.isNotEmpty == true) ...[
                 const SizedBox(height: 8),
@@ -314,6 +338,8 @@ class _MandiRateScreenState extends State<MandiRateScreen> {
                 ),
             ],
           ),
+        ),
+      ),
         ),
       ),
     );

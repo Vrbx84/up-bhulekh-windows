@@ -16,6 +16,7 @@ class VaultScreen extends StatefulWidget {
 
 class _VaultScreenState extends State<VaultScreen> {
   final _searchCtrl = TextEditingController();
+  final _searchFocus = FocusNode();
   List<VaultEntry> _entries = [];
   String _selectedCat = 'all';
   bool _loading = true;
@@ -39,6 +40,7 @@ class _VaultScreenState extends State<VaultScreen> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -198,8 +200,15 @@ class _VaultScreenState extends State<VaultScreen> {
     final p = ThemeScope.paletteOf(context);
     final items = _filtered;
 
-    return Scaffold(
-      appBar: GlassAppBar(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            _searchFocus.requestFocus(),
+      },
+      child: Focus(
+        autofocus: false,
+        child: Scaffold(
+          appBar: GlassAppBar(
         title: 'सेव्ड रिकॉर्ड्स वॉल्ट (${_entries.length})',
         actions: [
           IconButton(
@@ -239,6 +248,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     children: [
                       TextField(
                         controller: _searchCtrl,
+                        focusNode: _searchFocus,
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           isDense: true,
@@ -395,6 +405,8 @@ class _VaultScreenState extends State<VaultScreen> {
               ],
             ),
           ),
+        ),
+      ),
         ),
       ),
     );

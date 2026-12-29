@@ -11,6 +11,7 @@ import 'package:up_bhulekh_windows/api/igrs_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 import 'package:up_bhulekh_windows/utils/windows_files.dart';
 
 class CircleRateScreen extends StatefulWidget {
@@ -34,6 +35,7 @@ class _CircleRateScreenState extends State<CircleRateScreen> {
   String _loadingText = 'लोड हो रहा है...';
   String? _error;
   String? _status;
+  int? _cachedAtMs;
 
   @override
   void dispose() {
@@ -69,11 +71,17 @@ class _CircleRateScreenState extends State<CircleRateScreen> {
       _sro = s;
       _docs = [];
       _error = null;
+      _cachedAtMs = null;
     });
-    // Show cached docs immediately if present
+    // Show cached docs immediately if present (OfflineCache first, legacy SharedPreferences fallback)
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_cacheKey());
+      final cached = await OfflineCache.instance.get('circle_rate:${_cacheKey()}');
+      String? raw = cached?.payload;
+      int? savedAt = cached?.savedAtMs;
+      if (raw == null) {
+        final prefs = await SharedPreferences.getInstance();
+        raw = prefs.getString(_cacheKey());
+      }
       if (raw != null) {
         final arr = jsonDecode(raw) as List<dynamic>;
         if (mounted) {
@@ -81,6 +89,7 @@ class _CircleRateScreenState extends State<CircleRateScreen> {
             _docs = arr
                 .map((x) => RateDoc.fromJson(Map<String, dynamic>.from(x as Map)))
                 .toList();
+            _cachedAtMs = savedAt ?? 0;
           });
         }
       }
@@ -133,13 +142,22 @@ class _CircleRateScreenState extends State<CircleRateScreen> {
           }
         },
       );
-      if (mounted) setState(() => _docs = docs);
+      if (mounted) {
+        setState(() {
+          _docs = docs;
+          _cachedAtMs = null;
+        });
+      }
       if (docs.isNotEmpty) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(
-          _cacheKey(),
-          jsonEncode(docs.map((x) => x.toJson()).toList()),
+        final encoded = jsonEncode(docs.map((x) => x.toJson()).toList());
+        await OfflineCache.instance.put(
+          'circle_rate',
+          'circle_rate:${_cacheKey()}',
+          encoded,
+          label: '${d.hindi} / ${s.name}',
         );
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_cacheKey(), encoded);
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -279,6 +297,13 @@ class _CircleRateScreenState extends State<CircleRateScreen> {
                 ],
                 if (_docs.isNotEmpty) ...[
                   const SizedBox(height: 14),
+                  if (_cachedAtMs != null && _cachedAtMs! > 0) ...[
+                    OfflineDataBadge(
+                      savedAtMs: _cachedAtMs!,
+                      onRefresh: _loading ? null : _loadCaptcha,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Text(
                     'उपलब्ध सर्कल रेट PDF (${_docs.length})',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.accent),

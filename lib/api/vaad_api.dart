@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class VaadSession {
   final Map<String, String> _cookies = {};
@@ -116,19 +117,44 @@ class VaadSession {
   // ---------- 1) Case-number search ----------
 
   Future<VaadResult> searchByCaseNo(String caseNo) async {
-    await _request('${VaadApi._base}Search_CaseAutoNo.aspx', null);
-    final btn = _submitButton();
-    final html = await _request(
-      '${VaadApi._base}Search_CaseAutoNo.aspx',
-      _formFields({
-        '__EVENTTARGET': '',
-        '__EVENTARGUMENT': '',
-        '${VaadApi._p}txt_autono': caseNo.trim(),
-        '${VaadApi._p}hdn_autono': '',
-        btn.key: btn.value,
-      }),
-    );
-    return VaadApi.parseResult(html);
+    final clean = caseNo.trim();
+    final key = 'vaad_case:${clean.toUpperCase()}';
+    try {
+      await _request('${VaadApi._base}Search_CaseAutoNo.aspx', null);
+      final btn = _submitButton();
+      final html = await _request(
+        '${VaadApi._base}Search_CaseAutoNo.aspx',
+        _formFields({
+          '__EVENTTARGET': '',
+          '__EVENTARGUMENT': '',
+          '${VaadApi._p}txt_autono': clean,
+          '${VaadApi._p}hdn_autono': '',
+          btn.key: btn.value,
+        }),
+      );
+      final result = VaadApi.parseResult(html);
+      if (result.rows.isNotEmpty) {
+        await OfflineCache.instance.put(
+          'vaad',
+          key,
+          jsonEncode(result.toJson()),
+          label: 'वाद: $clean',
+        );
+      }
+      return result;
+    } catch (_) {
+      final cached = await OfflineCache.instance.get(key);
+      if (cached != null) {
+        try {
+          return VaadResult.fromJson(
+            Map<String, dynamic>.from(jsonDecode(cached.payload) as Map),
+            fromCache: true,
+            savedAtMs: cached.savedAtMs,
+          );
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   // ---------- 2) Gata-wise search ----------
@@ -181,19 +207,45 @@ class VaadSession {
   }
 
   Future<VaadResult> searchByGata(String gataNo) async {
-    final btn = _submitButton();
-    final overrides = <String, String>{
-      '__EVENTTARGET': '',
-      '__EVENTARGUMENT': '',
-      ..._gataSel,
-      '${VaadApi._p}txt_gata_sankhya': gataNo.trim(),
-      btn.key: btn.value,
-    };
-    final html = await _request(
-      '${VaadApi._base}Search_Gata_Wise.aspx',
-      _formFields(overrides),
-    );
-    return VaadApi.parseResult(html);
+    final clean = gataNo.trim();
+    final villageCode = _gataSel['${VaadApi._p}ddl_village'] ?? '0';
+    final key = 'vaad_gata:$villageCode|$clean';
+    try {
+      final btn = _submitButton();
+      final overrides = <String, String>{
+        '__EVENTTARGET': '',
+        '__EVENTARGUMENT': '',
+        ..._gataSel,
+        '${VaadApi._p}txt_gata_sankhya': clean,
+        btn.key: btn.value,
+      };
+      final html = await _request(
+        '${VaadApi._base}Search_Gata_Wise.aspx',
+        _formFields(overrides),
+      );
+      final result = VaadApi.parseResult(html);
+      if (result.rows.isNotEmpty) {
+        await OfflineCache.instance.put(
+          'vaad',
+          key,
+          jsonEncode(result.toJson()),
+          label: 'गाटा वाद: $clean',
+        );
+      }
+      return result;
+    } catch (_) {
+      final cached = await OfflineCache.instance.get(key);
+      if (cached != null) {
+        try {
+          return VaadResult.fromJson(
+            Map<String, dynamic>.from(jsonDecode(cached.payload) as Map),
+            fromCache: true,
+            savedAtMs: cached.savedAtMs,
+          );
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   // ---------- 3) Party-wise search ----------
@@ -262,19 +314,44 @@ class VaadSession {
     required String caseYear,
     required String name,
   }) async {
-    final btn = _submitButton();
-    final overrides = _partyFields(_partyLevel);
-    overrides['__EVENTTARGET'] = '';
-    overrides['__EVENTARGUMENT'] = '';
-    overrides['${VaadApi._p}pet_type'] = petType;
-    overrides['${VaadApi._p}dropdown_caseyear'] = caseYear;
-    overrides['${VaadApi._p}txtname'] = name.trim();
-    overrides[btn.key] = btn.value;
-    final html = await _request(
-      '${VaadApi._base}Search_Party_Wise.aspx',
-      _formFields(overrides),
-    );
-    return VaadApi.parseResult(html);
+    final clean = name.trim();
+    final key = 'vaad_party:$_partyLevel|$petType|$caseYear|${clean.toLowerCase()}';
+    try {
+      final btn = _submitButton();
+      final overrides = _partyFields(_partyLevel);
+      overrides['__EVENTTARGET'] = '';
+      overrides['__EVENTARGUMENT'] = '';
+      overrides['${VaadApi._p}pet_type'] = petType;
+      overrides['${VaadApi._p}dropdown_caseyear'] = caseYear;
+      overrides['${VaadApi._p}txtname'] = clean;
+      overrides[btn.key] = btn.value;
+      final html = await _request(
+        '${VaadApi._base}Search_Party_Wise.aspx',
+        _formFields(overrides),
+      );
+      final result = VaadApi.parseResult(html);
+      if (result.rows.isNotEmpty) {
+        await OfflineCache.instance.put(
+          'vaad',
+          key,
+          jsonEncode(result.toJson()),
+          label: 'वाद नाम: $clean',
+        );
+      }
+      return result;
+    } catch (_) {
+      final cached = await OfflineCache.instance.get(key);
+      if (cached != null) {
+        try {
+          return VaadResult.fromJson(
+            Map<String, dynamic>.from(jsonDecode(cached.payload) as Map),
+            fromCache: true,
+            savedAtMs: cached.savedAtMs,
+          );
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   Map<String, String> _partyFields(String level) => {
@@ -312,8 +389,30 @@ class VaadSession {
         : detailUrl.startsWith('/')
             ? 'https://vaad.up.gov.in$detailUrl'
             : '${VaadApi._base}$detailUrl';
-    final html = await _request(url, null);
-    return VaadApi.parseDetail(html);
+    final key = 'vaad_detail:$url';
+    try {
+      final html = await _request(url, null);
+      final detail = VaadApi.parseDetail(html);
+      if (detail.pairs.isNotEmpty || detail.text.trim().isNotEmpty) {
+        await OfflineCache.instance.put(
+          'vaad_detail',
+          key,
+          jsonEncode(detail.toJson()),
+          label: detail.pairs.isNotEmpty ? detail.pairs.first.value : 'वाद विवरण',
+        );
+      }
+      return detail;
+    } catch (_) {
+      final cached = await OfflineCache.instance.get(key);
+      if (cached != null) {
+        try {
+          return VaadDetail.fromJson(
+            Map<String, dynamic>.from(jsonDecode(cached.payload) as Map),
+          );
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 }
 

@@ -4,6 +4,7 @@
 ///  - OfflineDbSync: Background silent auto-updater (prefers synced local copy, falls back to bundled asset)
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -97,8 +98,12 @@ class OfflineDbSync {
         }
         final bytes = await resp.fold<List<int>>([], (a, b) => a..addAll(b));
         if (bytes.length < 10000) continue;
-        // Validate gzip integrity before replacing existing file
-        gzip.decode(bytes);
+        // Validate gzip integrity off the UI thread before replacing existing file
+        final valid = await Isolate.run(() {
+          final decoded = gzip.decode(bytes);
+          return decoded.isNotEmpty;
+        });
+        if (!valid) continue;
         final outFile = await _localFile(filename);
         final tmpFile = File('${outFile.path}.tmp');
         await tmpFile.writeAsBytes(bytes, flush: true);
@@ -135,9 +140,7 @@ class OfflinePostalDb {
   static Future<List<String>> _ensureLoaded() async {
     if (_lines != null) return _lines!;
     final raw = await OfflineDbSync.loadBytes('pincode_in.tsv.gz');
-    final bytes = gzip.decode(raw);
-    final text = utf8.decode(bytes, allowMalformed: true);
-    _lines = text.split('\n').where((l) => l.isNotEmpty).toList(growable: false);
+    _lines = await Isolate.run(() => _decodeGzipLines(raw));
     return _lines!;
   }
 
@@ -184,6 +187,12 @@ class OfflinePostalDb {
   static Future<int> count() async => (await _ensureLoaded()).length;
 }
 
+List<String> _decodeGzipLines(Uint8List raw) {
+  final bytes = gzip.decode(raw);
+  final text = utf8.decode(bytes, allowMalformed: true);
+  return text.split('\n').where((l) => l.isNotEmpty).toList(growable: false);
+}
+
 class OfflineIfscDb {
   OfflineIfscDb._();
 
@@ -194,9 +203,7 @@ class OfflineIfscDb {
   static Future<List<String>> _ensureLoaded() async {
     if (_lines != null) return _lines!;
     final raw = await OfflineDbSync.loadBytes('ifsc_in.tsv.gz');
-    final bytes = gzip.decode(raw);
-    final text = utf8.decode(bytes, allowMalformed: true);
-    _lines = text.split('\n').where((l) => l.isNotEmpty).toList(growable: false);
+    _lines = await Isolate.run(() => _decodeGzipLines(raw));
     return _lines!;
   }
 
@@ -269,4 +276,10 @@ class OfflineIfscDb {
   }
 
   static Future<int> count() async => (await _ensureLoaded()).length;
+}
+
+List<String> _decodeGzipLines(Uint8List raw) {
+  final bytes = gzip.decode(raw);
+  final text = utf8.decode(bytes, allowMalformed: true);
+  return text.split('\n').where((l) => l.isNotEmpty).toList(growable: false);
 }

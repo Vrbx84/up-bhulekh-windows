@@ -9,14 +9,17 @@ import 'package:flutter/services.dart';
 import 'package:up_bhulekh_windows/api/vaad_api.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/screens/circle_rate_screen.dart';
+import 'package:up_bhulekh_windows/screens/ecourts_screen.dart';
 import 'package:up_bhulekh_windows/screens/global_search_popup.dart';
 import 'package:up_bhulekh_windows/screens/guides_screen.dart';
 import 'package:up_bhulekh_windows/screens/ifsc_screen.dart';
 import 'package:up_bhulekh_windows/screens/jansunwai_screen.dart';
 import 'package:up_bhulekh_windows/screens/khatauni_screen.dart';
+import 'package:up_bhulekh_windows/screens/land_glossary_screen.dart';
 import 'package:up_bhulekh_windows/screens/mandi_rate_screen.dart';
 import 'package:up_bhulekh_windows/screens/monitor_screen.dart';
 import 'package:up_bhulekh_windows/screens/naksha_screen.dart';
+import 'package:up_bhulekh_windows/screens/ncert_screen.dart';
 import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
 import 'package:up_bhulekh_windows/screens/postal_pin_screen.dart';
 import 'package:up_bhulekh_windows/screens/registry_screen.dart';
@@ -32,6 +35,9 @@ import 'package:up_bhulekh_windows/screens/weather_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
+import 'package:up_bhulekh_windows/utils/live_sync_engine.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
+import 'package:up_bhulekh_windows/utils/pinned_services.dart';
 import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -53,6 +59,9 @@ class _MenuEntry {
   final VoidCallback onTap;
 
   const _MenuEntry(this.title, this.subtitle, this.icon, this.mode, this.onTap);
+
+  /// Stable identifier for pinning services across sessions.
+  String get pinId => title.replaceAll(RegExp(r'\s*\(\d+\)$'), '');
 }
 
 class _HomeCategoryTab {
@@ -167,6 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedTabId = 'land';
   List<FavoriteVillage> _favVillages = [];
   List<FavoriteOwner> _favOwners = [];
+  List<String> _pinnedServiceIds = [];
   UpdateInfo? _availableUpdate;
   int _alertCount = 0;
   int _vaultCount = 0;
@@ -174,8 +184,27 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    LiveSyncEngine.instance.addListener(_onSyncUpdate);
     _loadDashboardData();
     _checkUpdatesQuietly();
+    LiveSyncEngine.instance.startScheduler();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || LiveSyncEngine.disableAutoSyncForTest) return;
+      LiveSyncEngine.instance.syncAll(reason: 'launch');
+    });
+  }
+
+  void _onSyncUpdate() {
+    if (!mounted) return;
+    final eng = LiveSyncEngine.instance;
+    if (eng.latestUpdate != null && eng.latestUpdate!.isNewer) {
+      _availableUpdate = eng.latestUpdate;
+    }
+    if (eng.alertCount != _alertCount && !eng.isSyncing) {
+      _loadDashboardData();
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _loadDashboardData() async {
@@ -183,13 +212,226 @@ class _HomeScreenState extends State<HomeScreen> {
     final fo = await AppStore.loadFavoriteOwners();
     final mk = await AppStore.loadMonitored();
     final vt = await RecordsVault.loadAll();
+    final pins = await PinnedServices.load();
     if (!mounted) return;
     setState(() {
       _favVillages = fv;
       _favOwners = fo;
       _alertCount = mk.where((m) => m.lastChanges.isNotEmpty).length;
       _vaultCount = vt.length;
+      _pinnedServiceIds = pins;
     });
+  }
+
+  Future<void> _togglePinService(String pinId) async {
+    final wasPinned = _pinnedServiceIds.contains(pinId);
+    final next = await PinnedServices.toggle(pinId);
+    if (!mounted) return;
+    setState(() => _pinnedServiceIds = next);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(
+          wasPinned
+              ? '"$pinId" पिन से हटाया गया।'
+              : next.contains(pinId)
+                  ? '"$pinId" शीर्ष पर पिन हुआ।'
+                  : 'अधिकतम ${PinnedServices.maxPins} सेवाएँ पिन हो सकती हैं।',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _triggerLiveSync() async {
+    await LiveSyncEngine.instance.syncAll(reason: 'manual');
+    await _loadDashboardData();
+  }
+
+  void _showSyncStatusDialog() {
+    final p = ThemeScope.paletteOf(context);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AnimatedBuilder(
+        animation: LiveSyncEngine.instance,
+        builder: (_, __) {
+          final eng = LiveSyncEngine.instance;
+          final lastBg = eng.lastBgSyncMs > 0
+              ? '${OfflineCache.formatTimeAgoHi(eng.lastBgSyncMs)} • ${eng.lastBgSummary}'
+              : 'अभी तक नहीं चला (सेटिंग से चालू करें)';
+          return AlertDialog(
+            backgroundColor: p.dialogTop,
+            title: Row(
+              children: [
+                Icon(Icons.sync_rounded, color: p.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'लाइव सिंक स्थिति',
+                    style: TextStyle(color: p.textPrimary, fontSize: 17),
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 460,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      eng.lastSummary.isNotEmpty ? eng.lastSummary : 'सिंक के लिए तैयार',
+                      style: TextStyle(
+                        color: p.accent,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'आखिरी बैकग्राउंड सिंक: $lastBg',
+                      style: TextStyle(color: p.textSecondary, fontSize: 12),
+                    ),
+                    const Divider(height: 18),
+                    ...eng.tasks.map((t) {
+                      IconData icon;
+                      Color color;
+                      switch (t.status) {
+                        case SyncTaskStatus.ok:
+                          icon = Icons.check_circle_rounded;
+                          color = const Color(0xFF4ADE80);
+                          break;
+                        case SyncTaskStatus.running:
+                          icon = Icons.sync_rounded;
+                          color = p.accent;
+                          break;
+                        case SyncTaskStatus.offline:
+                          icon = Icons.cloud_off_rounded;
+                          color = const Color(0xFFFBBF24);
+                          break;
+                        case SyncTaskStatus.error:
+                          icon = Icons.error_rounded;
+                          color = Colors.redAccent;
+                          break;
+                        default:
+                          icon = Icons.schedule_rounded;
+                          color = p.textSecondary;
+                          break;
+                      }
+                      final ts = t.lastRunMs > 0
+                          ? OfflineCache.formatTimeAgoHi(t.lastRunMs)
+                          : '-';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(icon, size: 17, color: color),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${t.labelHi}  ($ts)',
+                                    style: TextStyle(
+                                      color: p.textPrimary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (t.message.isNotEmpty)
+                                    Text(
+                                      t.message,
+                                      style: TextStyle(
+                                        color: p.textSecondary,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('बंद करें'),
+              ),
+              FilledButton.icon(
+                onPressed: eng.isSyncing ? null : _triggerLiveSync,
+                icon: const Icon(Icons.sync_rounded, size: 17),
+                label: Text(eng.isSyncing ? 'चल रहा है...' : 'अभी सिंक करें'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSyncStatusPill(GlassPalette p) {
+    final eng = LiveSyncEngine.instance;
+    Color dotColor;
+    switch (eng.state) {
+      case SyncState.syncing:
+        dotColor = const Color(0xFF38BDF8);
+        break;
+      case SyncState.offline:
+        dotColor = const Color(0xFFFBBF24);
+        break;
+      case SyncState.partial:
+        dotColor = const Color(0xFFFB923C);
+        break;
+      case SyncState.error:
+        dotColor = const Color(0xFFEF5350);
+        break;
+      case SyncState.idle:
+        dotColor = const Color(0xFF4ADE80);
+        break;
+    }
+    return InkWell(
+      borderRadius: BorderRadius.circular(50),
+      onTap: _showSyncStatusDialog,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(50),
+          color: p.cardTop.withOpacity(0.55),
+          border: Border.all(color: p.bannerBorder, width: 0.9),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dotColor,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              eng.pillLabel(),
+              style: TextStyle(
+                fontSize: 11.2,
+                fontWeight: FontWeight.w700,
+                color: p.bannerContent,
+              ),
+              maxLines: 1,
+              softWrap: false,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _checkUpdatesQuietly() async {
@@ -201,6 +443,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    LiveSyncEngine.instance.removeListener(_onSyncUpdate);
+    LiveSyncEngine.instance.stopScheduler();
     _globalSearchCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -394,9 +638,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             _MenuEntry(
               'राजस्व अधिकारी संपर्क',
-              'जिला चुनकर संपर्क सूची देखें',
+              'जिला चुनकर संपर्क सूची (ऑफ़लाइन कैश सहित)',
               Icons.contact_phone_rounded,
-              _PortalMode.web,
+              _PortalMode.hybrid,
               () => _open(context, const OfficerContactsScreen()),
             ),
             _MenuEntry(
@@ -463,14 +707,10 @@ class _HomeScreenState extends State<HomeScreen> {
           MapEntry('न्यायालय व पुलिस', [
             _MenuEntry(
               'eCourts ज़िला न्यायालय',
-              'CNR / केस स्थिति (District Court)',
+              'CNR / केस स्थिति (Hybrid + ऑफ़लाइन कैश)',
               Icons.balance_rounded,
-              _PortalMode.web,
-              () => _openWeb(
-                context,
-                'eCourts ज़िला न्यायालय',
-                'https://services.ecourts.gov.in/ecourtindia_v6/',
-              ),
+              _PortalMode.hybrid,
+              () => _open(context, const EcourtsScreen()),
             ),
             _MenuEntry(
               'UP पुलिस जनहित सेवाएं',
@@ -630,10 +870,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             _MenuEntry(
               'NCERT किताबें',
-              'कक्षा 1 से 12 तक मुफ्त PDF किताबें',
+              'कक्षा 1 से 12 तक PDF (Hybrid कैटलॉग)',
               Icons.auto_stories_rounded,
-              _PortalMode.web,
-              () => _openWeb(context, 'NCERT', 'https://ncert.nic.in/'),
+              _PortalMode.hybrid,
+              () => _open(context, const NcertScreen()),
             ),
             _MenuEntry(
               'DIKSHA ई-लर्निंग',
@@ -774,6 +1014,13 @@ class _HomeScreenState extends State<HomeScreen> {
               () => _open(context, const GuidesScreen()),
             ),
             _MenuEntry(
+              'भूमि शब्दकोश (ऑफ़लाइन)',
+              'खतौनी, मिन्जुमला, वरासत, अंश, बंधक व धाराएँ',
+              Icons.library_books_rounded,
+              _PortalMode.local,
+              () => _open(context, const LandGlossaryScreen()),
+            ),
+            _MenuEntry(
               'क्षेत्रफल व स्टाम्प कैलकुलेटर',
               '75 जिले बीघा/बिस्वा + स्टाम्प ड्यूटी',
               Icons.calculate_rounded,
@@ -809,6 +1056,20 @@ class _HomeScreenState extends State<HomeScreen> {
       orElse: () => categoryTabs.first,
     );
 
+    final allEntries = <_MenuEntry>[
+      for (final tab in categoryTabs)
+        for (final sec in tab.sections) ...sec.value,
+    ];
+    final pinnedEntries = <_MenuEntry>[];
+    for (final pid in _pinnedServiceIds) {
+      for (final e in allEntries) {
+        if (e.pinId == pid) {
+          pinnedEntries.add(e);
+          break;
+        }
+      }
+    }
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.digit1, control: true): () => _selectTab('land'),
@@ -817,7 +1078,9 @@ class _HomeScreenState extends State<HomeScreen> {
         const SingleActivator(LogicalKeyboardKey.digit4, control: true): () => _selectTab('education'),
         const SingleActivator(LogicalKeyboardKey.digit5, control: true): () => _selectTab('results'),
         const SingleActivator(LogicalKeyboardKey.digit6, control: true): () => _selectTab('tools'),
-        const SingleActivator(LogicalKeyboardKey.keyR, control: true): () => _loadDashboardData(),
+        const SingleActivator(LogicalKeyboardKey.keyR, control: true): () => _triggerLiveSync(),
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true, shift: true): () =>
+            _triggerLiveSync(),
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (_globalSearchCtrl.text.isNotEmpty) {
             setState(() => _globalSearchCtrl.clear());
@@ -831,6 +1094,8 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'UP Info Hub',
             showBack: false,
             actions: [
+              Center(child: _buildSyncStatusPill(p)),
+              const SizedBox(width: 4),
               IconButton(
                 icon: Icon(Icons.inventory_2_rounded, color: p.bannerContent, size: 20),
                 tooltip: 'सेव्ड रिकॉर्ड्स वॉल्ट',
@@ -970,6 +1235,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (pinnedEntries.isNotEmpty) ...[
+                  _section(context, 'पिन की गई सेवाएँ', pinnedEntries),
+                  const SizedBox(height: 14),
+                ],
                 if (!wideDesktop) ...[
                   _categoryTabGrid(context, categoryTabs, activeTab.id),
                   const SizedBox(height: 18),
@@ -1309,56 +1578,85 @@ class _HomeScreenState extends State<HomeScreen> {
                           if (i > 0) const SizedBox(width: spacing),
                           if (i < row.length)
                             Expanded(
-                              child: GlassCard(
-                                onTap: row[i].onTap,
-                                padding: const EdgeInsets.all(15),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Container(
-                                          width: 40,
-                                          height: 40,
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(11),
-                                            color: p.accent.withOpacity(0.14),
+                              child: GestureDetector(
+                                onSecondaryTap: () => _togglePinService(row[i].pinId),
+                                child: GlassCard(
+                                  onTap: row[i].onTap,
+                                  padding: const EdgeInsets.all(15),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(11),
+                                              color: p.accent.withOpacity(0.14),
+                                            ),
+                                            child: Icon(row[i].icon, color: p.accent, size: 21),
                                           ),
-                                          child: Icon(row[i].icon, color: p.accent, size: 21),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                row[i].title,
-                                                style: TextStyle(
-                                                  fontSize: 14.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: p.textPrimary,
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  row[i].title,
+                                                  style: TextStyle(
+                                                    fontSize: 14.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: p.textPrimary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  row[i].subtitle,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: p.textSecondary,
+                                                  ),
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          _PortalModeBadge(row[i].mode),
+                                          const Spacer(),
+                                          InkWell(
+                                            borderRadius: BorderRadius.circular(16),
+                                            onTap: () => _togglePinService(row[i].pinId),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(2),
+                                              child: Tooltip(
+                                                message: _pinnedServiceIds.contains(row[i].pinId)
+                                                    ? 'पिन हटाएं'
+                                                    : 'शीर्ष पर पिन करें',
+                                                child: Icon(
+                                                  _pinnedServiceIds.contains(row[i].pinId)
+                                                      ? Icons.star_rounded
+                                                      : Icons.star_border_rounded,
+                                                  size: 18,
+                                                  color: _pinnedServiceIds.contains(row[i].pinId)
+                                                      ? p.accent
+                                                      : p.textSecondary.withOpacity(0.75),
                                                 ),
                                               ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                row[i].subtitle,
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: p.textSecondary,
-                                                ),
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ],
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 10),
-                                    _PortalModeBadge(row[i].mode),
-                                  ],
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             )

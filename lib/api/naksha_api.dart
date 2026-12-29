@@ -2,8 +2,10 @@
 /// Direct 1:1 Dart port of Vrbx84/up-bhulekh Android NakshaApi.kt.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class NakshaSession {
   final Map<String, String> _cookies = {};
@@ -78,48 +80,208 @@ class NakshaSession {
 
   /// level 1: codes="" ; 2: codes=district ; 3: codes=district,tehsil
   Future<List<NakshaPlace>> levelValues(int level, String codes) async {
-    await _prime();
-    final encoded =
-        'level=${Uri.encodeQueryComponent('$level')}&codes=${Uri.encodeQueryComponent(codes)}';
-    final text = await _execute(
-      url: Uri.parse('${NakshaApi._base}/masterdata/levelvalue'),
-      method: 'POST',
-      contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
-      body: encoded,
-    );
-    return NakshaApi.parsePlaces(text);
+    final cacheKey = 'naksha_lvl:$level:$codes';
+    final cached = await OfflineCache.instance.get(cacheKey);
+    List<NakshaPlace>? diskList;
+    if (cached != null) {
+      try {
+        final arr = jsonDecode(cached.payload) as List<dynamic>;
+        diskList = arr
+            .whereType<Map>()
+            .map((e) => NakshaPlace.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        if (diskList.isNotEmpty) {
+          final age = DateTime.now().millisecondsSinceEpoch - cached.savedAtMs;
+          if (age < 30 * 24 * 60 * 60 * 1000) return diskList;
+        }
+      } catch (_) {}
+    }
+    try {
+      await _prime();
+      final encoded =
+          'level=${Uri.encodeQueryComponent('$level')}&codes=${Uri.encodeQueryComponent(codes)}';
+      final text = await _execute(
+        url: Uri.parse('${NakshaApi._base}/masterdata/levelvalue'),
+        method: 'POST',
+        contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
+        body: encoded,
+      );
+      final places = NakshaApi.parsePlaces(text);
+      if (places.isNotEmpty) {
+        await OfflineCache.instance.put(
+          'naksha_meta',
+          cacheKey,
+          jsonEncode(places.map((e) => e.toJson()).toList()),
+          label: 'नक्शा स्तर $level',
+        );
+      }
+      return places;
+    } catch (_) {
+      if (diskList != null && diskList.isNotEmpty) return diskList;
+      rethrow;
+    }
   }
 
   /// Plain-text plot info (khata, area, owner, etc.).
   Future<String> plotInfo(String gisCode, String plotNo) async {
-    await _prime();
-    final jsonBody = jsonEncode({'gisCode': gisCode, 'plotNo': plotNo.trim()});
-    final text = await _execute(
-      url: Uri.parse('${NakshaApi._base}/MapInfo/getPlotInfo'),
-      method: 'POST',
-      contentType: 'application/json; charset=UTF-8',
-      body: jsonBody,
-    );
-    return text.trim();
+    final cleanPlot = plotNo.trim();
+    final key = 'naksha_info:$gisCode|$cleanPlot';
+    try {
+      await _prime();
+      final jsonBody = jsonEncode({'gisCode': gisCode, 'plotNo': cleanPlot});
+      final text = await _execute(
+        url: Uri.parse('${NakshaApi._base}/MapInfo/getPlotInfo'),
+        method: 'POST',
+        contentType: 'application/json; charset=UTF-8',
+        body: jsonBody,
+      );
+      final trimmed = text.trim();
+      if (trimmed.isNotEmpty) {
+        await OfflineCache.instance.put(
+          'naksha',
+          key,
+          trimmed,
+          label: 'गाटा $cleanPlot ($gisCode)',
+        );
+      }
+      return trimmed;
+    } catch (_) {
+      final cached = await OfflineCache.instance.get(key);
+      if (cached != null && cached.payload.trim().isNotEmpty) {
+        return cached.payload;
+      }
+      rethrow;
+    }
   }
 
   /// Base64 PNG of the plot map, or null if unavailable.
   Future<String?> plotImageBase64(String gisCode, String plotNo) async {
-    await _prime();
-    final url = Uri.https('upbhunaksha.gov.in', '/bhunakshaserver/api/plots', {
-      'gisCode': gisCode,
-      'plotNo': plotNo.trim(),
-      'type': 'plot',
-    });
-    final text = await _execute(url: url);
+    final cleanPlot = plotNo.trim();
+    final imgKey = 'naksha_img:$gisCode|$cleanPlot';
     try {
+      await _prime();
+      final url = Uri.https('upbhunaksha.gov.in', '/bhunakshaserver/api/plots', {
+        'gisCode': gisCode,
+        'plotNo': cleanPlot,
+        'type': 'plot',
+      });
+      final text = await _execute(url: url);
       final obj = jsonDecode(text);
       if (obj is Map) {
         final b64 = obj['imageBase64']?.toString().trim() ?? '';
-        return b64.isEmpty ? null : b64;
+        if (b64.isEmpty) return null;
+        final cleaned = (b64.contains(',') ? b64.split(',').last : b64)
+            .replaceAll(RegExp(r'\s+'), '');
+        try {
+          final pngBytes = base64Decode(cleaned);
+          if (pngBytes.isNotEmpty) {
+            await OfflineCache.instance.putBytes(
+              'naksha_img',
+              imgKey,
+              pngBytes,
+              label: 'नक्शा गाटा $cleanPlot',
+            );
+          }
+        } catch (_) {}
+        return b64;
       }
-    } catch (_) {}
-    return null;
+      return null;
+    } catch (_) {
+      final cachedImg = await OfflineCache.instance.getBytes(imgKey);
+      if (cachedImg != null && cachedImg.bytes.isNotEmpty) {
+        return base64Encode(cachedImg.bytes);
+      }
+      return null;
+    }
+  }
+
+  /// Fetches plot info + optional PNG bytes with explicit offline fallback metadata.
+  Future<({String info, Uint8List? imageBytes, bool fromCache, int savedAtMs})>
+      fetchPlotWithMeta(String gisCode, String plotNo) async {
+    final cleanPlot = plotNo.trim();
+    final infoKey = 'naksha_info:$gisCode|$cleanPlot';
+    final imgKey = 'naksha_img:$gisCode|$cleanPlot';
+    try {
+      await _prime();
+      final jsonBody = jsonEncode({'gisCode': gisCode, 'plotNo': cleanPlot});
+      final infoRaw = await _execute(
+        url: Uri.parse('${NakshaApi._base}/MapInfo/getPlotInfo'),
+        method: 'POST',
+        contentType: 'application/json; charset=UTF-8',
+        body: jsonBody,
+      );
+      final info = infoRaw.trim();
+      if (info.isNotEmpty) {
+        await OfflineCache.instance.put(
+          'naksha',
+          infoKey,
+          info,
+          label: 'गाटा $cleanPlot ($gisCode)',
+        );
+      }
+      Uint8List? pngBytes;
+      try {
+        final imgUrl = Uri.https('upbhunaksha.gov.in', '/bhunakshaserver/api/plots', {
+          'gisCode': gisCode,
+          'plotNo': cleanPlot,
+          'type': 'plot',
+        });
+        final imgText = await _execute(url: imgUrl);
+        final obj = jsonDecode(imgText);
+        if (obj is Map) {
+          final b64 = obj['imageBase64']?.toString().trim() ?? '';
+          if (b64.isNotEmpty) {
+            final cleaned = (b64.contains(',') ? b64.split(',').last : b64)
+                .replaceAll(RegExp(r'\s+'), '');
+            pngBytes = base64Decode(cleaned);
+            if (pngBytes.isNotEmpty) {
+              await OfflineCache.instance.putBytes(
+                'naksha_img',
+                imgKey,
+                pngBytes,
+                label: 'नक्शा गाटा $cleanPlot',
+              );
+            }
+          }
+        }
+      } catch (_) {
+        final cachedImg = await OfflineCache.instance.getBytes(imgKey);
+        pngBytes = cachedImg?.bytes;
+      }
+      return (
+        info: info,
+        imageBytes: pngBytes,
+        fromCache: false,
+        savedAtMs: DateTime.now().millisecondsSinceEpoch,
+      );
+    } catch (_) {
+      final cached = await loadCachedPlot(gisCode, cleanPlot);
+      if (cached != null) {
+        return (
+          info: cached.info ?? '',
+          imageBytes: cached.imageBytes,
+          fromCache: true,
+          savedAtMs: cached.savedAtMs,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  static Future<({String? info, Uint8List? imageBytes, int savedAtMs})?>
+      loadCachedPlot(String gisCode, String plotNo) async {
+    final cleanPlot = plotNo.trim();
+    final infoEntry = await OfflineCache.instance.get('naksha_info:$gisCode|$cleanPlot');
+    final imgEntry = await OfflineCache.instance.getBytes('naksha_img:$gisCode|$cleanPlot');
+    if (infoEntry == null && imgEntry == null) return null;
+    final savedAt = (imgEntry?.savedAtMs ?? 0) > (infoEntry?.savedAtMs ?? 0)
+        ? (imgEntry?.savedAtMs ?? 0)
+        : (infoEntry?.savedAtMs ?? 0);
+    return (
+      info: infoEntry?.payload,
+      imageBytes: imgEntry?.bytes,
+      savedAtMs: savedAt,
+    );
   }
 }
 

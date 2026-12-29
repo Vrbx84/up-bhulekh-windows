@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class CaptchaWrongException implements Exception {
   @override
@@ -344,6 +345,12 @@ class IgrsApi {
 
   static final Map<String, List<SroOffice>> _sroCache = {};
   static final Map<String, List<IgrsVillage>> _villageCache = {};
+  static const int _catalogFreshMs = 30 * 24 * 60 * 60 * 1000;
+
+  static void clearMemCaches() {
+    _sroCache.clear();
+    _villageCache.clear();
+  }
 
   static IgrsSession registrySession() => IgrsSession('/fehristNEWOderedGaonList');
   static IgrsSession circleRateSession() => IgrsSession('/getUploadedRateList');
@@ -395,34 +402,94 @@ class IgrsApi {
   }
 
   static Future<List<SroOffice>> sroList(String districtCode) async {
-    final cached = _sroCache[districtCode];
-    if (cached != null) return cached;
-    final obj = await _postJson('/fehristNEWSroList', {'districtCode': districtCode});
-    final list = obj.entries
-        .map((e) => SroOffice(e.key, e.value?.toString() ?? ''))
-        .toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
-    _sroCache[districtCode] = list;
-    return list;
+    final mem = _sroCache[districtCode];
+    if (mem != null && mem.isNotEmpty) return mem;
+    final key = 'igrs_sro:$districtCode';
+    final cached = await OfflineCache.instance.get(key);
+    List<SroOffice>? diskList;
+    if (cached != null) {
+      try {
+        final arr = jsonDecode(cached.payload) as List<dynamic>;
+        diskList = arr
+            .whereType<Map>()
+            .map((e) => SroOffice.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        if (diskList.isNotEmpty) {
+          _sroCache[districtCode] = diskList;
+          final age = DateTime.now().millisecondsSinceEpoch - cached.savedAtMs;
+          if (age < _catalogFreshMs) return diskList;
+        }
+      } catch (_) {}
+    }
+    try {
+      final obj = await _postJson('/fehristNEWSroList', {'districtCode': districtCode});
+      final list = obj.entries
+          .map((e) => SroOffice(e.key, e.value?.toString() ?? ''))
+          .toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+      if (list.isNotEmpty) {
+        _sroCache[districtCode] = list;
+        await OfflineCache.instance.put(
+          'igrs_sro',
+          key,
+          jsonEncode(list.map((e) => e.toJson()).toList()),
+          label: 'SRO $districtCode',
+        );
+      }
+      return list;
+    } catch (_) {
+      if (diskList != null && diskList.isNotEmpty) return diskList;
+      rethrow;
+    }
   }
 
   static Future<List<IgrsVillage>> villageList(
     String districtCode,
     String sroCode,
   ) async {
-    final key = '$districtCode|$sroCode';
-    final cached = _villageCache[key];
-    if (cached != null) return cached;
-    final obj = await _postJson(
-      '/fehristNEWGaonList',
-      {'districtCode': districtCode, 'sroCode': sroCode},
-    );
-    final list = obj.entries
-        .map((e) => IgrsVillage(e.key, e.value?.toString() ?? ''))
-        .toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
-    _villageCache[key] = list;
-    return list;
+    final cacheKey = '$districtCode|$sroCode';
+    final mem = _villageCache[cacheKey];
+    if (mem != null && mem.isNotEmpty) return mem;
+    final diskKey = 'igrs_village:$cacheKey';
+    final cached = await OfflineCache.instance.get(diskKey);
+    List<IgrsVillage>? diskList;
+    if (cached != null) {
+      try {
+        final arr = jsonDecode(cached.payload) as List<dynamic>;
+        diskList = arr
+            .whereType<Map>()
+            .map((e) => IgrsVillage.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        if (diskList.isNotEmpty) {
+          _villageCache[cacheKey] = diskList;
+          final age = DateTime.now().millisecondsSinceEpoch - cached.savedAtMs;
+          if (age < _catalogFreshMs) return diskList;
+        }
+      } catch (_) {}
+    }
+    try {
+      final obj = await _postJson(
+        '/fehristNEWGaonList',
+        {'districtCode': districtCode, 'sroCode': sroCode},
+      );
+      final list = obj.entries
+          .map((e) => IgrsVillage(e.key, e.value?.toString() ?? ''))
+          .toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+      if (list.isNotEmpty) {
+        _villageCache[cacheKey] = list;
+        await OfflineCache.instance.put(
+          'igrs_village',
+          diskKey,
+          jsonEncode(list.map((e) => e.toJson()).toList()),
+          label: 'IGRS ग्राम $cacheKey',
+        );
+      }
+      return list;
+    } catch (_) {
+      if (diskList != null && diskList.isNotEmpty) return diskList;
+      rethrow;
+    }
   }
 
   static String _cleanCell(String raw) => raw

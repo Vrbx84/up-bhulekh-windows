@@ -1,21 +1,37 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:up_bhulekh_windows/api/bhulekh_api.dart';
+import 'package:up_bhulekh_windows/api/ecourts_api.dart';
 import 'package:up_bhulekh_windows/api/mandi_api.dart';
+import 'package:up_bhulekh_windows/api/ncert_api.dart';
+import 'package:up_bhulekh_windows/api/officer_directory_api.dart';
 import 'package:up_bhulekh_windows/main.dart';
 import 'package:up_bhulekh_windows/models/land_record_models.dart';
+import 'package:up_bhulekh_windows/screens/land_glossary_screen.dart';
+import 'package:up_bhulekh_windows/screens/saved_pdfs_screen.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
 import 'package:up_bhulekh_windows/utils/csv_export.dart';
 import 'package:up_bhulekh_windows/utils/district_land_units.dart';
+import 'package:up_bhulekh_windows/utils/edistrict_status_helper.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
+import 'package:up_bhulekh_windows/utils/live_sync_engine.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
+import 'package:up_bhulekh_windows/utils/pinned_services.dart';
 import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:up_bhulekh_windows/utils/up_guides_data.dart';
+import 'package:up_bhulekh_windows/utils/windows_scheduler.dart';
 
 void main() {
   testWidgets('UpBhulekhApp renders UP Info Hub dashboard with category tabs and badges',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
+    LiveSyncEngine.disableAutoSyncForTest = true;
+    addTearDown(() => LiveSyncEngine.disableAutoSyncForTest = false);
     await tester.pumpWidget(const UpBhulekhApp());
     await tester.pump();
     expect(find.byType(MaterialApp), findsOneWidget);
@@ -42,6 +58,10 @@ void main() {
     expect(res.records.first.commodity, 'Wheat');
     expect(res.records.first.minPrice, 2300);
     expect(res.records.first.modalPrice, 2400);
+    expect(
+      MandiApi.cacheKeyFor('Uttar Pradesh', district: ' Pratapgarh '),
+      'mandi:uttar pradesh|pratapgarh|',
+    );
   });
 
   test('District list contains all 75 UP districts including Pratapgarh', () {
@@ -181,5 +201,249 @@ void main() {
       expect(g.steps, isNotEmpty);
       expect(g.draftTemplate.trim(), isNotEmpty);
     }
+  });
+
+  test('OfflineCache supports put/get, LRU cap, stats, selective clear, and offline fallback', () async {
+    var fakeNow = 1000000;
+    final tmpDir = await Directory.systemTemp.createTemp('up_info_hub_cache_test_');
+    addTearDown(() async {
+      if (await tmpDir.exists()) await tmpDir.delete(recursive: true);
+    });
+
+    final cache = OfflineCache(
+      directoryOverride: tmpDir,
+      maxBytes: 420,
+      clockMs: () => fakeNow,
+    );
+
+    // Skips blank and captcha payloads
+    expect(await cache.put('vaad', 'blank', '   '), isFalse);
+    expect(await cache.put('captcha', 'k1', 'imgdata'), isFalse);
+    expect(await cache.put('vaad', 'my_captcha_key', 'imgdata'), isFalse);
+
+    // Put/Get + atomic write verification
+    expect(await cache.put('weather', 'w1', 'payload-one', label: 'प्रतापगढ़'), isTrue);
+    final got1 = await cache.get('w1');
+    expect(got1, isNotNull);
+    expect(got1!.payload, 'payload-one');
+    expect(got1.label, 'प्रतापगढ़');
+
+    // LRU eviction under byte cap
+    fakeNow += 1000;
+    await cache.put('weather', 'w2', 'X' * 120, label: 'लखनऊ');
+    fakeNow += 1000;
+    await cache.put('mandi', 'm1', 'Y' * 120, label: 'यूपी मंडी');
+    // Accessing w1 makes it newer than w2
+    fakeNow += 1000;
+    await cache.get('w1', touch: true);
+    fakeNow += 1000;
+    await cache.put('mandi', 'm2', 'Z' * 120, label: 'प्रयागराज');
+
+    final st = await cache.stats();
+    expect(st.totalBytes, lessThanOrEqualTo(420));
+    expect(st.byCategory.containsKey('mandi'), isTrue);
+
+    // Selective clear removes only mandi entries
+    final removed = await cache.clearCategory('mandi');
+    expect(removed, greaterThanOrEqualTo(1));
+    expect((await cache.stats()).byCategory.containsKey('mandi'), isFalse);
+
+    // Stale-While-Revalidate returns expired cache when live fetch throws
+    fakeNow = 5000000;
+    await cache.put('vaad', 'swr_key', '{"ok":true}', label: 'वाद टेस्ट');
+    fakeNow += 999999999; // well past freshMs and staleMs
+    final swr = await cache.staleWhileRevalidate<bool>(
+      category: 'vaad',
+      key: 'swr_key',
+      label: 'वाद टेस्ट',
+      freshMs: 1000,
+      staleMs: 5000,
+      fetchRaw: () async => throw const SocketException('offline'),
+      parse: (raw) => (jsonDecode(raw) as Map)['ok'] == true,
+    );
+    expect(swr.fromCache, isTrue);
+    expect(swr.isStale, isTrue);
+    expect(swr.data, isTrue);
+
+    // Hindi helpers
+    expect(OfflineCache.formatSizeHi(512), '512 B');
+    expect(OfflineCache.formatSizeHi(2048), '2.0 KB');
+    expect(OfflineCache.formatTimeAgoHi(10000, nowMs: 10000 + 30000), 'अभी');
+    expect(OfflineCache.formatTimeAgoHi(10000, nowMs: 10000 + 5 * 60000), '5 मिनट पहले');
+    expect(
+      OfflineCache.offlinePillLabel(10000, nowMs: 10000 + 5 * 60000),
+      'ऑफ़लाइन सेव डेटा • 5 मिनट पहले',
+    );
+  });
+
+  test('LiveSyncEngine handles state transitions, offline, partial, duplicate guard, and SHA-256', () async {
+    SharedPreferences.setMockInitialValues({});
+    final tmpDir = await Directory.systemTemp.createTemp('up_info_hub_sync_test_');
+    addTearDown(() async {
+      if (await tmpDir.exists()) await tmpDir.delete(recursive: true);
+    });
+    final logFile = File('${tmpDir.path}/sync.log');
+
+    // Offline transition
+    final offlineEngine = LiveSyncEngine(
+      probeOverride: () async => false,
+      logFileOverride: () async => logFile,
+    );
+    final offRes = await offlineEngine.syncAll(reason: 'test');
+    expect(offRes.state, SyncState.offline);
+    expect(offlineEngine.state, SyncState.offline);
+    expect(offlineEngine.pillLabel(), 'ऑफ़लाइन मोड • कैश डेटा');
+
+    // Interval persistence
+    await offlineEngine.setIntervalMinutes(60);
+    await offlineEngine.setAutoEnabled(false);
+    final reloaded = LiveSyncEngine(logFileOverride: () async => logFile);
+    await reloaded.loadPrefs();
+    expect(reloaded.intervalMinutes, 60);
+    expect(reloaded.autoEnabled, isFalse);
+
+    // Partial state when one task fails
+    final partialEngine = LiveSyncEngine(
+      probeOverride: () async => true,
+      logFileOverride: () async => logFile,
+      taskOverrides: {
+        'offlineDbs': () async => 'ok',
+        'monitor': () async => throw StateError('boom'),
+        'weather': () async => '30°C',
+        'mandi': () async => '10',
+        'favorites': () async => '0',
+        'appUpdate': () async => 'latest',
+      },
+    );
+    final partRes = await partialEngine.syncAll(reason: 'test_partial');
+    expect(partRes.state, SyncState.partial);
+
+    // Duplicate-sync guard
+    final slowEngine = LiveSyncEngine(
+      probeOverride: () async {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        return true;
+      },
+      logFileOverride: () async => logFile,
+      taskOverrides: {
+        'offlineDbs': () async => 'ok',
+        'monitor': () async => 'ok',
+        'weather': () async => 'ok',
+        'mandi': () async => 'ok',
+        'favorites': () async => 'ok',
+        'appUpdate': () async => 'ok',
+      },
+    );
+    final first = slowEngine.syncAll(reason: 'first');
+    final second = await slowEngine.syncAll(reason: 'second');
+    expect(second.wasDuplicate, isTrue);
+    final firstRes = await first;
+    expect(firstRes.state, SyncState.idle);
+
+    // SHA-256 verification helper
+    final bytes = utf8.encode('hello-release');
+    final digest = sha256.convert(bytes).toString();
+    final sums = '$digest  UP-Bhulekh-Setup.exe\n';
+    expect(LiveSyncEngine.verifySha256FromSums(sums, 'UP-Bhulekh-Setup.exe', bytes), isTrue);
+    expect(LiveSyncEngine.verifySha256FromSums(sums, 'UP-Bhulekh-Setup.exe', utf8.encode('tampered')), isFalse);
+  });
+
+  test('OfficerDirectoryApi parses S3WaaS HTML tables and district slugs', () {
+    expect(
+      OfficerDirectoryApi.districtSlug(const District('187', 'महाराजगंज', 'Mahrajganj')),
+      'maharajganj',
+    );
+    expect(
+      OfficerDirectoryApi.districtSlug(const District('141', 'गौतम बुद्ध नगर', 'Gautam Buddha Nagar')),
+      'gbnagar',
+    );
+    const html = '''
+      <table>
+        <tr><th>Name</th><th>Designation</th><th>Office Address</th><th>Contact No</th><th>Email</th></tr>
+        <tr><td>Shri Test</td><td>District Magistrate</td><td>Collectorate</td><td>05342-220401 / 9454417501</td><td>dmprt [at] nic [dot] in</td></tr>
+      </table>
+    ''';
+    final officers = OfficerDirectoryApi.parseDirectoryHtml(html);
+    expect(officers.length, 1);
+    expect(officers.first.name, 'Shri Test');
+    expect(officers.first.designation, 'District Magistrate');
+    expect(officers.first.phones, contains('05342-220401'));
+    expect(officers.first.email, 'dmprt@nic.in');
+  });
+
+  test('NcertApi parses change1 JS catalog safely after stripping comments', () {
+    const html = '''
+      <script>
+      function change1(sind) {
+        // if ((document.test.tclass.value == 99) && (document.test.tsubject.options[sind].text == "Fake"))
+        /* commented out block */
+        if ((document.test.tclass.value == 10) && (document.test.tsubject.options[sind].text == "Mathematics")) {
+          document.test.tbook.options[0].text = "..Select Book Title..";
+          document.test.tbook.options[1].text = "Mathematics";
+          document.test.tbook.options[1].value = "textbook.php?jemh1=0-14";
+        }
+      }
+      </script>
+    ''';
+    final books = NcertApi.parseTextbookCatalog(html);
+    expect(books.length, 1);
+    expect(books.first.bookCode, 'jemh1');
+    expect(books.first.endChapter, 14);
+    expect(books.first.chapterPdfUrl(1), 'https://ncert.nic.in/textbook/pdf/jemh101.pdf');
+    expect(books.first.prelimsPdfUrl, 'https://ncert.nic.in/textbook/pdf/jemh1ps.pdf');
+  });
+
+  test('EcourtsApi normalizes CNR and extracts token, captcha path, and case HTML', () {
+    expect(EcourtsApi.normalizeCnr('uppt-01 001234-2024'), 'UPPT010012342024');
+    expect(
+      EcourtsApi.extractAppToken('<input id="app_token" value="abc123token" />'),
+      'abc123token',
+    );
+    expect(
+      EcourtsApi.extractCaptchaPath('<img src="/vendor/securimage/securimage_show.php?sid=9988" />'),
+      'securimage_show.php?sid=9988',
+    );
+    final res = EcourtsApi.parseCaseHtml(
+      '<table><tr><td>Case Status</td><td>Pending</td></tr></table>',
+    );
+    expect(res.notFound, isFalse);
+    expect(res.pairs.first.key, 'Case Status');
+    expect(res.pairs.first.value, 'Pending');
+  });
+
+  test('EdistrictStatusHelper maps Hindi labels and tracks recent SRNs', () {
+    expect(EdistrictStatusHelper.mapStatusToHindi('Certificate Issued'), contains('प्रमाण-पत्र जारी'));
+    expect(EdistrictStatusHelper.mapStatusToHindi('Forwarded to Tehsildar'), contains('तहसीलदार'));
+    expect(EdistrictStatusHelper.mapStatusToHindi('Approved'), contains('स्वीकृत'));
+    expect(EdistrictStatusHelper.mapStatusToHindi('Rejected'), contains('अस्वीकृत'));
+    final recent = EdistrictStatusHelper.appendRecentSrn(
+      ['241730010011111', '241730010022222'],
+      '241730010011111',
+    );
+    expect(recent.first, '241730010011111');
+    expect(recent.length, 2);
+  });
+
+  test('LandGlossary, PinnedServices, SavedPdfsScreen filter, and WindowsScheduler work', () {
+    expect(LandGlossary.search('minjumla').any((t) => t.id == 'minjumla'), isTrue);
+    expect(LandGlossary.search('वरासत').any((t) => t.id == 'varasat'), isTrue);
+
+    final pins = PinnedServices.toggleId(['खतौनी'], 'मंडी भाव (दैनिक)');
+    expect(pins.length, 2);
+    expect(PinnedServices.decodeIds(PinnedServices.encodeIds(pins)), pins);
+    expect(PinnedServices.toggleId(pins, 'खतौनी'), ['मंडी भाव (दैनिक)']);
+
+    expect(isSavedDocumentFileName('Draft_धारा_38_1234.pdf'), isTrue);
+    expect(isSavedDocumentFileName('Khatauni-00152.pdf'), isTrue);
+    expect(isSavedDocumentFileName('RateList_173.pdf'), isTrue);
+    expect(isSavedDocumentFileName('Naksha_551.png'), isTrue);
+    expect(isSavedDocumentFileName('random_photo.jpg'), isFalse);
+
+    final args = WindowsScheduler.buildCreateArgs(
+      exePath: r'C:\App\up_bhulekh_windows.exe',
+      intervalMinutes: 30,
+    );
+    expect(args, contains('UPInfoHubBackgroundSync'));
+    expect(args.last, contains('--sync-only'));
   });
 }

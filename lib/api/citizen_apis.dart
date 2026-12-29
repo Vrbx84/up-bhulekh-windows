@@ -5,6 +5,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
+
 class WeatherDistrict {
   final String hindi;
   final String english;
@@ -26,6 +29,22 @@ class WeatherDay {
     required this.minTemp,
     required this.rainProb,
   });
+
+  Map<String, dynamic> toJson() => {
+        'date': date,
+        'code': code,
+        'maxTemp': maxTemp,
+        'minTemp': minTemp,
+        'rainProb': rainProb,
+      };
+
+  factory WeatherDay.fromJson(Map<String, dynamic> m) => WeatherDay(
+        date: m['date']?.toString() ?? '',
+        code: (m['code'] as num?)?.toInt() ?? 0,
+        maxTemp: (m['maxTemp'] as num?)?.toDouble() ?? 0,
+        minTemp: (m['minTemp'] as num?)?.toDouble() ?? 0,
+        rainProb: (m['rainProb'] as num?)?.toInt() ?? 0,
+      );
 }
 
 class WeatherResult {
@@ -38,6 +57,9 @@ class WeatherResult {
   final double windKmh;
   final int code;
   final List<WeatherDay> days;
+  final bool fromCache;
+  final int savedAtMs;
+
   const WeatherResult({
     required this.district,
     required this.observedTime,
@@ -48,7 +70,57 @@ class WeatherResult {
     required this.windKmh,
     required this.code,
     required this.days,
+    this.fromCache = false,
+    this.savedAtMs = 0,
   });
+
+  WeatherResult copyWith({bool? fromCache, int? savedAtMs}) => WeatherResult(
+        district: district,
+        observedTime: observedTime,
+        temp: temp,
+        feelsLike: feelsLike,
+        humidity: humidity,
+        precipitation: precipitation,
+        windKmh: windKmh,
+        code: code,
+        days: days,
+        fromCache: fromCache ?? this.fromCache,
+        savedAtMs: savedAtMs ?? this.savedAtMs,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'observedTime': observedTime,
+        'temp': temp,
+        'feelsLike': feelsLike,
+        'humidity': humidity,
+        'precipitation': precipitation,
+        'windKmh': windKmh,
+        'code': code,
+        'days': days.map((d) => d.toJson()).toList(),
+      };
+
+  factory WeatherResult.fromJson(
+    WeatherDistrict district,
+    Map<String, dynamic> m, {
+    bool fromCache = false,
+    int savedAtMs = 0,
+  }) =>
+      WeatherResult(
+        district: district,
+        observedTime: m['observedTime']?.toString() ?? '',
+        temp: (m['temp'] as num?)?.toDouble() ?? 0,
+        feelsLike: (m['feelsLike'] as num?)?.toDouble() ?? 0,
+        humidity: (m['humidity'] as num?)?.toInt() ?? 0,
+        precipitation: (m['precipitation'] as num?)?.toDouble() ?? 0,
+        windKmh: (m['windKmh'] as num?)?.toDouble() ?? 0,
+        code: (m['code'] as num?)?.toInt() ?? 0,
+        days: (m['days'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => WeatherDay.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        fromCache: fromCache,
+        savedAtMs: savedAtMs,
+      );
 }
 
 class WeatherApi {
@@ -145,6 +217,77 @@ class WeatherApi {
     return 'सामान्य मौसम';
   }
 
+  static const String _prefDistrictKey = 'weather_selected_district_en';
+  static const String _cacheCategory = 'weather';
+  static const int _freshMs = 30 * 60 * 1000;
+
+  static String _cacheKey(WeatherDistrict d) => 'weather:${d.english.toLowerCase()}';
+
+  static Future<WeatherDistrict> loadSavedDistrict() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final eng = prefs.getString(_prefDistrictKey);
+      if (eng != null && eng.isNotEmpty) {
+        for (final d in districts) {
+          if (d.english.toLowerCase() == eng.toLowerCase()) return d;
+        }
+      }
+    } catch (_) {}
+    return districts.firstWhere(
+      (d) => d.english == 'Pratapgarh',
+      orElse: () => districts.first,
+    );
+  }
+
+  static Future<void> saveSelectedDistrict(WeatherDistrict d) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefDistrictKey, d.english);
+    } catch (_) {}
+  }
+
+  static Future<WeatherResult?> loadCachedForecast(WeatherDistrict d) async {
+    final entry = await OfflineCache.instance.get(_cacheKey(d));
+    if (entry == null) return null;
+    try {
+      final map = jsonDecode(entry.payload) as Map<String, dynamic>;
+      return WeatherResult.fromJson(
+        d,
+        map,
+        fromCache: true,
+        savedAtMs: entry.savedAtMs,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<WeatherResult> fetchForecastWithCache(
+    WeatherDistrict district, {
+    bool forceRefresh = false,
+  }) async {
+    final key = _cacheKey(district);
+    final cached = await loadCachedForecast(district);
+    if (!forceRefresh && cached != null) {
+      final age = DateTime.now().millisecondsSinceEpoch - cached.savedAtMs;
+      if (age < _freshMs) return cached;
+    }
+    try {
+      final live = await fetchForecast(district);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await OfflineCache.instance.put(
+        _cacheCategory,
+        key,
+        jsonEncode(live.toJson()),
+        label: '${district.hindi} मौसम',
+      );
+      return live.copyWith(fromCache: false, savedAtMs: now);
+    } catch (_) {
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
+
   static Future<WeatherResult> fetchForecast(WeatherDistrict district) async {
     final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
       'latitude': district.lat.toString(),
@@ -221,6 +364,28 @@ class PostOfficeItem {
     required this.state,
     required this.pincode,
   });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'branchType': branchType,
+        'deliveryStatus': deliveryStatus,
+        'block': block,
+        'district': district,
+        'division': division,
+        'state': state,
+        'pincode': pincode,
+      };
+
+  factory PostOfficeItem.fromJson(Map<String, dynamic> m) => PostOfficeItem(
+        name: m['name']?.toString() ?? '',
+        branchType: m['branchType']?.toString() ?? '',
+        deliveryStatus: m['deliveryStatus']?.toString() ?? '',
+        block: m['block']?.toString() ?? '',
+        district: m['district']?.toString() ?? '',
+        division: m['division']?.toString() ?? '',
+        state: m['state']?.toString() ?? '',
+        pincode: m['pincode']?.toString() ?? '',
+      );
 }
 
 class PostalPinApi {
@@ -229,6 +394,7 @@ class PostalPinApi {
   static Future<List<PostOfficeItem>> search(String query) async {
     final clean = query.trim();
     if (clean.isEmpty) return [];
+    final key = 'postal_pin:${clean.toLowerCase()}';
     final isPin = clean.length == 6 && RegExp(r'^\d{6}$').hasMatch(clean);
     final path = isPin ? '/pincode/$clean' : '/postoffice/${Uri.encodeComponent(clean)}';
     final uri = Uri.parse('https://api.postalpincode.in$path');
@@ -247,7 +413,7 @@ class PostalPinApi {
       if (first is! Map || first['Status'] != 'Success') return [];
       final offices = first['PostOffice'];
       if (offices is! List) return [];
-      return offices.whereType<Map>().map((o) {
+      final items = offices.whereType<Map>().map((o) {
         return PostOfficeItem(
           name: o['Name']?.toString() ?? '',
           branchType: o['BranchType']?.toString() ?? '',
@@ -259,6 +425,27 @@ class PostalPinApi {
           pincode: o['Pincode']?.toString() ?? '',
         );
       }).toList();
+      if (items.isNotEmpty) {
+        await OfflineCache.instance.put(
+          'postal_pin',
+          key,
+          jsonEncode(items.map((e) => e.toJson()).toList()),
+          label: 'PIN: $clean',
+        );
+      }
+      return items;
+    } catch (_) {
+      final cached = await OfflineCache.instance.get(key);
+      if (cached != null) {
+        try {
+          final arr = jsonDecode(cached.payload) as List<dynamic>;
+          return arr
+              .whereType<Map>()
+              .map((e) => PostOfficeItem.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+        } catch (_) {}
+      }
+      rethrow;
     } finally {
       client.close(force: true);
     }
@@ -295,6 +482,38 @@ class IfscInfo {
     required this.neft,
     required this.rtgs,
   });
+
+  Map<String, dynamic> toJson() => {
+        'IFSC': ifsc,
+        'BANK': bank,
+        'BRANCH': branch,
+        'ADDRESS': address,
+        'CITY': city,
+        'DISTRICT': district,
+        'STATE': state,
+        'MICR': micr,
+        'CONTACT': contact,
+        'UPI': upi,
+        'IMPS': imps,
+        'NEFT': neft,
+        'RTGS': rtgs,
+      };
+
+  factory IfscInfo.fromJson(Map<String, dynamic> o, {String fallbackIfsc = ''}) => IfscInfo(
+        ifsc: o['IFSC']?.toString() ?? fallbackIfsc,
+        bank: o['BANK']?.toString() ?? '',
+        branch: o['BRANCH']?.toString() ?? '',
+        address: o['ADDRESS']?.toString() ?? '',
+        city: o['CITY']?.toString() ?? '',
+        district: o['DISTRICT']?.toString() ?? '',
+        state: o['STATE']?.toString() ?? '',
+        micr: o['MICR']?.toString() ?? '',
+        contact: o['CONTACT']?.toString() ?? '',
+        upi: o['UPI'] == true,
+        imps: o['IMPS'] == true,
+        neft: o['NEFT'] == true,
+        rtgs: o['RTGS'] == true,
+      );
 }
 
 class IfscApi {
@@ -305,6 +524,7 @@ class IfscApi {
     if (clean.length != 11) {
       throw StateError('सही 11 अंकों का IFSC कोड दर्ज करें।');
     }
+    final key = 'ifsc:$clean';
     final uri = Uri.https('ifsc.razorpay.com', '/$clean');
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
     try {
@@ -319,21 +539,23 @@ class IfscApi {
         throw StateError('HTTP ${resp.statusCode}');
       }
       final o = jsonDecode(body) as Map<String, dynamic>;
-      return IfscInfo(
-        ifsc: o['IFSC']?.toString() ?? clean,
-        bank: o['BANK']?.toString() ?? '',
-        branch: o['BRANCH']?.toString() ?? '',
-        address: o['ADDRESS']?.toString() ?? '',
-        city: o['CITY']?.toString() ?? '',
-        district: o['DISTRICT']?.toString() ?? '',
-        state: o['STATE']?.toString() ?? '',
-        micr: o['MICR']?.toString() ?? '',
-        contact: o['CONTACT']?.toString() ?? '',
-        upi: o['UPI'] == true,
-        imps: o['IMPS'] == true,
-        neft: o['NEFT'] == true,
-        rtgs: o['RTGS'] == true,
+      final info = IfscInfo.fromJson(o, fallbackIfsc: clean);
+      await OfflineCache.instance.put(
+        'ifsc',
+        key,
+        jsonEncode(info.toJson()),
+        label: '$clean (${info.bank})',
       );
+      return info;
+    } catch (_) {
+      final cached = await OfflineCache.instance.get(key);
+      if (cached != null) {
+        try {
+          final o = jsonDecode(cached.payload) as Map<String, dynamic>;
+          return IfscInfo.fromJson(o, fallbackIfsc: clean);
+        } catch (_) {}
+      }
+      rethrow;
     } finally {
       client.close(force: true);
     }

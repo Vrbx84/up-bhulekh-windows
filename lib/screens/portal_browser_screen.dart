@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -189,11 +190,24 @@ class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
     await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _printPage() async {
+    if (!_ready) return;
+    try {
+      await _controller.executeScript('window.print();');
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
-    return Scaffold(
-      appBar: GlassAppBar(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): _printPage,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: GlassAppBar(
         title: widget.title,
         actions: [
           if (_ready) ...[
@@ -215,11 +229,7 @@ class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
             IconButton(
               icon: Icon(Icons.print_rounded, color: p.bannerContent, size: 19),
               tooltip: 'ओरिजिनल पेज प्रिंट / PDF सेव (Ctrl+P)',
-              onPressed: () async {
-                try {
-                  await _controller.executeScript('window.print();');
-                } catch (_) {}
-              },
+              onPressed: _printPage,
             ),
           ],
           IconButton(
@@ -326,6 +336,8 @@ class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
                       ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

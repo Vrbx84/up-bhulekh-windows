@@ -17,6 +17,7 @@ class IfscScreen extends StatefulWidget {
 
 class _IfscScreenState extends State<IfscScreen> {
   final TextEditingController _codeCtrl = TextEditingController();
+  final FocusNode _codeFocus = FocusNode();
   List<IfscInfo> _results = [];
   bool _loading = false;
   String? _error;
@@ -34,6 +35,7 @@ class _IfscScreenState extends State<IfscScreen> {
   @override
   void dispose() {
     _codeCtrl.dispose();
+    _codeFocus.dispose();
     super.dispose();
   }
 
@@ -92,8 +94,15 @@ class _IfscScreenState extends State<IfscScreen> {
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
 
-    return Scaffold(
-      appBar: const GlassAppBar(title: 'बैंक IFSC / शाखा खोज (ऑफ़लाइन + लाइव)'),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            _codeFocus.requestFocus(),
+      },
+      child: Focus(
+        autofocus: false,
+        child: Scaffold(
+          appBar: const GlassAppBar(title: 'बैंक IFSC / शाखा खोज (ऑफ़लाइन + लाइव)'),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 860),
@@ -110,6 +119,7 @@ class _IfscScreenState extends State<IfscScreen> {
                         Expanded(
                           child: TextField(
                             controller: _codeCtrl,
+                            focusNode: _codeFocus,
                             onSubmitted: (_) => _lookup(),
                             decoration: const InputDecoration(
                               isDense: true,
@@ -231,6 +241,8 @@ class _IfscScreenState extends State<IfscScreen> {
               }),
             ],
           ),
+        ),
+      ),
         ),
       ),
     );

@@ -1,5 +1,4 @@
 /// Real Bhu-Naksha Screen — wired to live upbhunaksha.gov.in API (base64 PNG map).
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,6 +10,7 @@ import 'package:up_bhulekh_windows/models/land_record_models.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class NakshaScreen extends StatefulWidget {
   final String? initialDistrictName;
@@ -47,14 +47,42 @@ class _NakshaScreenState extends State<NakshaScreen> {
   String? _plotInfo;
   Uint8List? _mapBytes;
   String? _savedPath;
+  bool _fromCache = false;
+  int _savedAtMs = 0;
+  List<({String key, String label, int savedAtMs, int sizeBytes})> _recent = const [];
 
   @override
   void initState() {
     super.initState();
+    _loadRecent();
     if (widget.initialGata != null && widget.initialGata!.trim().isNotEmpty) {
       _gataCtrl.text = widget.initialGata!.trim();
     }
     _loadDistricts(autoMatch: widget.initialDistrictName != null);
+  }
+
+  Future<void> _loadRecent() async {
+    final items = await OfflineCache.instance.recentHeaders('naksha', limit: 8);
+    if (mounted) setState(() => _recent = items);
+  }
+
+  Future<void> _openRecent(String infoKey) async {
+    if (!infoKey.startsWith('naksha_info:')) return;
+    final tail = infoKey.substring('naksha_info:'.length);
+    final sep = tail.indexOf('|');
+    if (sep <= 0) return;
+    final gisCode = tail.substring(0, sep);
+    final plotNo = tail.substring(sep + 1);
+    final cached = await NakshaSession.loadCachedPlot(gisCode, plotNo);
+    if (cached == null || !mounted) return;
+    setState(() {
+      _gataCtrl.text = plotNo;
+      _plotInfo = cached.info;
+      _mapBytes = cached.imageBytes;
+      _fromCache = true;
+      _savedAtMs = cached.savedAtMs;
+      _error = null;
+    });
   }
 
   @override
@@ -177,23 +205,33 @@ class _NakshaScreenState extends State<NakshaScreen> {
       _plotInfo = null;
       _mapBytes = null;
       _savedPath = null;
+      _fromCache = false;
+      _savedAtMs = 0;
     });
     try {
-      final info = await _session.plotInfo(gisCode, gata);
-      final b64 = await _session.plotImageBase64(gisCode, gata);
-      Uint8List? bytes;
-      if (b64 != null && b64.isNotEmpty) {
-        final cleaned = b64.contains(',') ? b64.split(',').last : b64;
-        bytes = base64Decode(cleaned.replaceAll(RegExp(r'\s+'), ''));
-      }
+      final res = await _session.fetchPlotWithMeta(gisCode, gata);
       if (mounted) {
         setState(() {
-          _plotInfo = info;
-          _mapBytes = bytes;
+          _plotInfo = res.info;
+          _mapBytes = res.imageBytes;
+          _fromCache = res.fromCache;
+          _savedAtMs = res.savedAtMs;
         });
       }
+      await _loadRecent();
     } catch (e) {
-      if (mounted) setState(() => _error = 'नक्शा लोड नहीं हुआ: $e');
+      final cached = await NakshaSession.loadCachedPlot(gisCode, gata);
+      if (cached != null && mounted) {
+        setState(() {
+          _plotInfo = cached.info;
+          _mapBytes = cached.imageBytes;
+          _fromCache = true;
+          _savedAtMs = cached.savedAtMs;
+          _error = 'इंटरनेट अनुपलब्ध — सेव किया हुआ नक्शा दिखाया जा रहा है।';
+        });
+      } else if (mounted) {
+        setState(() => _error = 'नक्शा लोड नहीं हुआ: $e');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -297,6 +335,27 @@ class _NakshaScreenState extends State<NakshaScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (_recent.isNotEmpty) ...[
+                  Text(
+                    'हाल ही में देखे गए (ऑफ़लाइन)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.accent),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _recent
+                        .map(
+                          (item) => ActionChip(
+                            avatar: const Icon(Icons.history_rounded, size: 15),
+                            label: Text(item.label.isEmpty ? item.key : item.label),
+                            onPressed: () => _openRecent(item.key),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 if (_loading) LoadingBanner(text: _loadingText),
                 if (_error != null) ...[
                   const SizedBox(height: 8),
@@ -309,6 +368,13 @@ class _NakshaScreenState extends State<NakshaScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (_fromCache && _savedAtMs > 0) ...[
+                          OfflineDataBadge(
+                            savedAtMs: _savedAtMs,
+                            onRefresh: _loading ? null : _fetchPlot,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         if (_mapBytes != null) ...[
                           Center(
                             child: ClipRRect(

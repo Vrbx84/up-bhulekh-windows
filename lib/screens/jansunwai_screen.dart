@@ -1,4 +1,5 @@
 /// Native Jansunwai / IGRS Complaint Tracker Screen (jansunwai.up.nic.in).
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:up_bhulekh_windows/api/jansunwai_api.dart';
 import 'package:up_bhulekh_windows/screens/portal_browser_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class JansunwaiScreen extends StatefulWidget {
   const JansunwaiScreen({super.key});
@@ -25,11 +27,34 @@ class _JansunwaiScreenState extends State<JansunwaiScreen> {
   bool _loading = false;
   String _loadingText = 'जनसुनवाई कैप्चा लोड हो रहा है...';
   String? _error;
+  List<({String key, String label, int savedAtMs, int sizeBytes})> _recent = const [];
 
   @override
   void initState() {
     super.initState();
+    _loadRecent();
     _initCaptcha();
+  }
+
+  Future<void> _loadRecent() async {
+    final items = await OfflineCache.instance.recentHeaders('jansunwai', limit: 8);
+    if (mounted) setState(() => _recent = items);
+  }
+
+  Future<void> _openRecent(String key, String label) async {
+    final entry = await OfflineCache.instance.get(key);
+    if (entry == null || !mounted) return;
+    try {
+      final res = JansunwaiResult.fromJson(
+        Map<String, dynamic>.from(jsonDecode(entry.payload) as Map),
+        fromCache: true,
+        savedAtMs: entry.savedAtMs,
+      );
+      setState(() {
+        _result = res;
+        _error = null;
+      });
+    } catch (_) {}
   }
 
   @override
@@ -92,6 +117,7 @@ class _JansunwaiScreenState extends State<JansunwaiScreen> {
         captcha: _capCtrl.text,
       );
       if (mounted) setState(() => _result = res);
+      await _loadRecent();
       // Reload captcha for next query (matching portal behavior).
       _session.refreshCaptcha().then((bytes) {
         if (mounted) {
@@ -236,6 +262,27 @@ class _JansunwaiScreenState extends State<JansunwaiScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (_recent.isNotEmpty) ...[
+                  Text(
+                    'हाल ही में देखे गए (ऑफ़लाइन)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.accent),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _recent
+                        .map(
+                          (item) => ActionChip(
+                            avatar: const Icon(Icons.history_rounded, size: 15),
+                            label: Text(item.label.isEmpty ? item.key : item.label),
+                            onPressed: () => _openRecent(item.key, item.label),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 if (_loading) LoadingBanner(text: _loadingText),
                 if (_error != null) ...[
                   const SizedBox(height: 8),
@@ -256,6 +303,13 @@ class _JansunwaiScreenState extends State<JansunwaiScreen> {
                             color: p.accent,
                           ),
                         ),
+                        if (res.fromCache && res.savedAtMs > 0) ...[
+                          const SizedBox(height: 6),
+                          OfflineDataBadge(
+                            savedAtMs: res.savedAtMs,
+                            onRefresh: _loading ? null : _refreshCaptcha,
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         if (res.pairs.isNotEmpty)
                           ...res.pairs.map(

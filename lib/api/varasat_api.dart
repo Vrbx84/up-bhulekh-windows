@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 
 class VarasatApplication {
   final String caseNo;
@@ -82,6 +83,76 @@ class VarasatApplication {
     required this.rejectCaseNo,
     required this.rejectReason,
   });
+
+  Map<String, dynamic> toJson() => {
+        'caseNo': caseNo,
+        'district': district,
+        'tehsil': tehsil,
+        'village': village,
+        'lekhpalName': lekhpalName,
+        'entryDate': entryDate,
+        'applicantName': applicantName,
+        'applicantRelationType': applicantRelationType,
+        'applicantFatherName': applicantFatherName,
+        'applicantMobile': applicantMobile,
+        'applicantAddress': applicantAddress,
+        'statusText': statusText,
+        'statusCode': statusCode,
+        'gender': gender,
+        'khatedarType': khatedarType,
+        'deceasedName': deceasedName,
+        'khatedarDateLabel': khatedarDateLabel,
+        'deathDate': deathDate,
+        'khatedarFatherLabel': khatedarFatherLabel,
+        'deceasedFatherName': deceasedFatherName,
+        'propertySource': propertySource,
+        'deceasedMandal': deceasedMandal,
+        'deceasedDistrict': deceasedDistrict,
+        'deceasedTehsil': deceasedTehsil,
+        'deceasedAddress': deceasedAddress,
+        'lekhpalStatus': lekhpalStatus,
+        'riStatus': riStatus,
+        'disputeReason': disputeReason,
+        'rejectId': rejectId,
+        'rejectDate': rejectDate,
+        'rejectCaseNo': rejectCaseNo,
+        'rejectReason': rejectReason,
+      };
+
+  factory VarasatApplication.fromJson(Map<String, dynamic> m) => VarasatApplication(
+        caseNo: m['caseNo']?.toString() ?? '',
+        district: m['district']?.toString() ?? '',
+        tehsil: m['tehsil']?.toString() ?? '',
+        village: m['village']?.toString() ?? '',
+        lekhpalName: m['lekhpalName']?.toString() ?? '',
+        entryDate: m['entryDate']?.toString() ?? '',
+        applicantName: m['applicantName']?.toString() ?? '',
+        applicantRelationType: m['applicantRelationType']?.toString() ?? '',
+        applicantFatherName: m['applicantFatherName']?.toString() ?? '',
+        applicantMobile: m['applicantMobile']?.toString() ?? '',
+        applicantAddress: m['applicantAddress']?.toString() ?? '',
+        statusText: m['statusText']?.toString() ?? '',
+        statusCode: m['statusCode']?.toString() ?? '',
+        gender: m['gender']?.toString() ?? '',
+        khatedarType: m['khatedarType']?.toString() ?? '',
+        deceasedName: m['deceasedName']?.toString() ?? '',
+        khatedarDateLabel: m['khatedarDateLabel']?.toString() ?? '',
+        deathDate: m['deathDate']?.toString() ?? '',
+        khatedarFatherLabel: m['khatedarFatherLabel']?.toString() ?? '',
+        deceasedFatherName: m['deceasedFatherName']?.toString() ?? '',
+        propertySource: m['propertySource']?.toString() ?? '',
+        deceasedMandal: m['deceasedMandal']?.toString() ?? '',
+        deceasedDistrict: m['deceasedDistrict']?.toString() ?? '',
+        deceasedTehsil: m['deceasedTehsil']?.toString() ?? '',
+        deceasedAddress: m['deceasedAddress']?.toString() ?? '',
+        lekhpalStatus: m['lekhpalStatus']?.toString() ?? '',
+        riStatus: m['riStatus']?.toString() ?? '',
+        disputeReason: m['disputeReason']?.toString() ?? '',
+        rejectId: m['rejectId']?.toString() ?? '',
+        rejectDate: m['rejectDate']?.toString() ?? '',
+        rejectCaseNo: m['rejectCaseNo']?.toString() ?? '',
+        rejectReason: m['rejectReason']?.toString() ?? '',
+      );
 }
 
 class VarasatGata {
@@ -108,6 +179,32 @@ class VarasatGata {
     required this.gataShare,
     required this.khatauniUrl,
   });
+
+  Map<String, dynamic> toJson() => {
+        'villageName': villageName,
+        'villageCode': villageCode,
+        'khataNo': khataNo,
+        'gataNo': gataNo,
+        'partyName': partyName,
+        'fatherName': fatherName,
+        'gataUniqueNo': gataUniqueNo,
+        'gataArea': gataArea,
+        'gataShare': gataShare,
+        'khatauniUrl': khatauniUrl,
+      };
+
+  factory VarasatGata.fromJson(Map<String, dynamic> m) => VarasatGata(
+        villageName: m['villageName']?.toString() ?? '',
+        villageCode: m['villageCode']?.toString() ?? '',
+        khataNo: m['khataNo']?.toString() ?? '',
+        gataNo: m['gataNo']?.toString() ?? '',
+        partyName: m['partyName']?.toString() ?? '',
+        fatherName: m['fatherName']?.toString() ?? '',
+        gataUniqueNo: m['gataUniqueNo']?.toString() ?? '',
+        gataArea: m['gataArea']?.toString() ?? '',
+        gataShare: m['gataShare']?.toString() ?? '',
+        khatauniUrl: m['khatauniUrl']?.toString() ?? '',
+      );
 }
 
 class VarasatWaris {
@@ -130,18 +227,71 @@ class VarasatWaris {
     required this.status,
     required this.witnessDetail,
   });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'guardianType': guardianType,
+        'fatherName': fatherName,
+        'age': age,
+        'address': address,
+        'relation': relation,
+        'status': status,
+        'witnessDetail': witnessDetail,
+      };
+
+  factory VarasatWaris.fromJson(Map<String, dynamic> m) => VarasatWaris(
+        name: m['name']?.toString() ?? '',
+        guardianType: m['guardianType']?.toString() ?? '',
+        fatherName: m['fatherName']?.toString() ?? '',
+        age: m['age']?.toString() ?? '',
+        address: m['address']?.toString() ?? '',
+        relation: m['relation']?.toString() ?? '',
+        status: m['status']?.toString() ?? '',
+        witnessDetail: m['witnessDetail']?.toString() ?? '',
+      );
 }
 
 class VarasatFullDetail {
   final VarasatApplication application;
   final List<VarasatGata> gatas;
   final List<VarasatWaris> waris;
+  final bool fromCache;
+  final int savedAtMs;
 
   const VarasatFullDetail({
     required this.application,
     required this.gatas,
     required this.waris,
+    this.fromCache = false,
+    this.savedAtMs = 0,
   });
+
+  Map<String, dynamic> toJson() => {
+        'application': application.toJson(),
+        'gatas': gatas.map((e) => e.toJson()).toList(),
+        'waris': waris.map((e) => e.toJson()).toList(),
+      };
+
+  factory VarasatFullDetail.fromJson(
+    Map<String, dynamic> m, {
+    bool fromCache = false,
+    int savedAtMs = 0,
+  }) =>
+      VarasatFullDetail(
+        application: VarasatApplication.fromJson(
+          Map<String, dynamic>.from(m['application'] as Map),
+        ),
+        gatas: (m['gatas'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => VarasatGata.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        waris: (m['waris'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => VarasatWaris.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        fromCache: fromCache,
+        savedAtMs: savedAtMs,
+      );
 }
 
 class VarasatApi {
@@ -230,6 +380,64 @@ class VarasatApi {
         .toList();
   }
 
+  static String _searchCacheKey(String caseNo) =>
+      'varasat:${caseNo.trim().toUpperCase()}';
+
+  static String _detailCacheKey(String caseNo) =>
+      'varasat_detail:${caseNo.trim().toUpperCase()}';
+
+  Future<({List<VarasatApplication> rows, bool fromCache, int savedAtMs})>
+      searchApplicationsWithCache(
+    String caseNo, {
+    bool forceRefresh = false,
+  }) async {
+    final clean = caseNo.trim();
+    final key = _searchCacheKey(clean);
+    final cached = await OfflineCache.instance.get(key);
+    if (!forceRefresh && cached != null) {
+      final age = DateTime.now().millisecondsSinceEpoch - cached.savedAtMs;
+      if (age < 15 * 60 * 1000) {
+        final decoded = _decodeApplications(cached.payload);
+        if (decoded != null) {
+          return (rows: decoded, fromCache: true, savedAtMs: cached.savedAtMs);
+        }
+      }
+    }
+    try {
+      final live = await searchApplications(clean);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (live.isNotEmpty) {
+        await OfflineCache.instance.put(
+          'varasat',
+          key,
+          jsonEncode(live.map((e) => e.toJson()).toList()),
+          label: clean,
+        );
+      }
+      return (rows: live, fromCache: false, savedAtMs: now);
+    } catch (_) {
+      if (cached != null) {
+        final decoded = _decodeApplications(cached.payload);
+        if (decoded != null) {
+          return (rows: decoded, fromCache: true, savedAtMs: cached.savedAtMs);
+        }
+      }
+      rethrow;
+    }
+  }
+
+  List<VarasatApplication>? _decodeApplications(String raw) {
+    try {
+      final arr = jsonDecode(raw) as List<dynamic>;
+      return arr
+          .whereType<Map>()
+          .map((e) => VarasatApplication.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<VarasatApplication>> searchApplications(String caseNo) async {
     final rows = await _getJsonList(
       'VarasatDraft/getApplicationDetail',
@@ -273,40 +481,83 @@ class VarasatApi {
     }).toList();
   }
 
-  Future<VarasatFullDetail> fetchFullDetail(VarasatApplication app) async {
-    final results = await Future.wait([
-      _getJsonList('VarasatDraft/getGataDetails', app.caseNo),
-      _getJsonList('VarasatDraft/getWaisDetails', app.caseNo),
-    ]);
-    final gatas = results[0].map((o) {
-      final share = _str(o, 'gatahissa');
-      return VarasatGata(
-        villageName: _str(o, 'villagename'),
-        villageCode: _str(o, 'villagecd'),
-        khataNo: _str(o, 'khatano'),
-        gataNo: _str(o, 'gatano'),
-        partyName: _str(o, 'partyname'),
-        fatherName: _str(o, 'fname'),
-        gataUniqueNo: _str(o, 'gatauniqueno'),
-        gataArea: _str(o, 'gataarea'),
-        gataShare: share.isEmpty ? '0' : share,
-        khatauniUrl: _str(o, 'khatauni_url'),
-      );
-    }).toList();
+  Future<VarasatFullDetail> fetchFullDetail(
+    VarasatApplication app, {
+    bool forceRefresh = false,
+  }) async {
+    final key = _detailCacheKey(app.caseNo);
+    final cached = await OfflineCache.instance.get(key);
+    if (!forceRefresh && cached != null) {
+      final age = DateTime.now().millisecondsSinceEpoch - cached.savedAtMs;
+      if (age < 15 * 60 * 1000) {
+        try {
+          return VarasatFullDetail.fromJson(
+            Map<String, dynamic>.from(jsonDecode(cached.payload) as Map),
+            fromCache: true,
+            savedAtMs: cached.savedAtMs,
+          );
+        } catch (_) {}
+      }
+    }
+    try {
+      final results = await Future.wait([
+        _getJsonList('VarasatDraft/getGataDetails', app.caseNo),
+        _getJsonList('VarasatDraft/getWaisDetails', app.caseNo),
+      ]);
+      final gatas = results[0].map((o) {
+        final share = _str(o, 'gatahissa');
+        return VarasatGata(
+          villageName: _str(o, 'villagename'),
+          villageCode: _str(o, 'villagecd'),
+          khataNo: _str(o, 'khatano'),
+          gataNo: _str(o, 'gatano'),
+          partyName: _str(o, 'partyname'),
+          fatherName: _str(o, 'fname'),
+          gataUniqueNo: _str(o, 'gatauniqueno'),
+          gataArea: _str(o, 'gataarea'),
+          gataShare: share.isEmpty ? '0' : share,
+          khatauniUrl: _str(o, 'khatauni_url'),
+        );
+      }).toList();
 
-    final waris = results[1].map((o) {
-      return VarasatWaris(
-        name: _str(o, 'warisname'),
-        guardianType: _str(o, 'pita_pati_sanrakshak'),
-        fatherName: _str(o, 'warisfname'),
-        age: _str(o, 'warisage'),
-        address: _str(o, 'warisadd'),
-        relation: _str(o, 'wariskhaatedarsesambandh'),
-        status: _cleanHtml(_str(o, 'status')),
-        witnessDetail: _str(o, 'gavaah_detail'),
-      );
-    }).toList();
+      final waris = results[1].map((o) {
+        return VarasatWaris(
+          name: _str(o, 'warisname'),
+          guardianType: _str(o, 'pita_pati_sanrakshak'),
+          fatherName: _str(o, 'warisfname'),
+          age: _str(o, 'warisage'),
+          address: _str(o, 'warisadd'),
+          relation: _str(o, 'wariskhaatedarsesambandh'),
+          status: _cleanHtml(_str(o, 'status')),
+          witnessDetail: _str(o, 'gavaah_detail'),
+        );
+      }).toList();
 
-    return VarasatFullDetail(application: app, gatas: gatas, waris: waris);
+      final full = VarasatFullDetail(
+        application: app,
+        gatas: gatas,
+        waris: waris,
+        fromCache: false,
+        savedAtMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      await OfflineCache.instance.put(
+        'varasat_detail',
+        key,
+        jsonEncode(full.toJson()),
+        label: app.caseNo,
+      );
+      return full;
+    } catch (_) {
+      if (cached != null) {
+        try {
+          return VarasatFullDetail.fromJson(
+            Map<String, dynamic>.from(jsonDecode(cached.payload) as Map),
+            fromCache: true,
+            savedAtMs: cached.savedAtMs,
+          );
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 }

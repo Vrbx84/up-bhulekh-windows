@@ -2,6 +2,7 @@
 /// Uses bundled Offline All-India DB (`pincode_in.tsv.gz`) first for 0ms search,
 /// with automatic online fallback to api.postalpincode.in.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:up_bhulekh_windows/api/citizen_apis.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
@@ -17,6 +18,7 @@ class PostalPinScreen extends StatefulWidget {
 
 class _PostalPinScreenState extends State<PostalPinScreen> {
   final TextEditingController _queryCtrl = TextEditingController();
+  final FocusNode _queryFocus = FocusNode();
   List<PostOfficeItem> _results = [];
   bool _loading = false;
   bool _searched = false;
@@ -35,6 +37,7 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
   @override
   void dispose() {
     _queryCtrl.dispose();
+    _queryFocus.dispose();
     super.dispose();
   }
 
@@ -79,8 +82,15 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
   @override
   Widget build(BuildContext context) {
     final p = ThemeScope.paletteOf(context);
-    return Scaffold(
-      appBar: const GlassAppBar(title: 'डाकघर / PIN कोड खोज (ऑफ़लाइन + लाइव)'),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            _queryFocus.requestFocus(),
+      },
+      child: Focus(
+        autofocus: false,
+        child: Scaffold(
+          appBar: const GlassAppBar(title: 'डाकघर / PIN कोड खोज (ऑफ़लाइन + लाइव)'),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 880),
@@ -97,6 +107,7 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
                         Expanded(
                           child: TextField(
                             controller: _queryCtrl,
+                            focusNode: _queryFocus,
                             onSubmitted: (_) => _search(),
                             decoration: const InputDecoration(
                               isDense: true,
@@ -204,6 +215,8 @@ class _PostalPinScreenState extends State<PostalPinScreen> {
               ),
             ],
           ),
+        ),
+      ),
         ),
       ),
     );
