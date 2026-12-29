@@ -188,9 +188,26 @@ class _EdistrictStatusScreenState extends State<EdistrictStatusScreen> {
                             ),
                           ),
                           OutlinedButton.icon(
-                            onPressed: () => launchUrl(
-                              Uri.parse('tel:${EdistrictStatusHelper.helplineNumber}'),
-                            ),
+                            onPressed: () async {
+                              final ok = await launchUrl(
+                                Uri.parse('tel:${EdistrictStatusHelper.helplineNumber}'),
+                              );
+                              if (!ok && context.mounted) {
+                                await Clipboard.setData(
+                                  const ClipboardData(
+                                    text: EdistrictStatusHelper.helplineDisplay,
+                                  ),
+                                );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'इस PC पर कॉल ऐप नहीं मिला — हेल्पलाइन नंबर कॉपी कर दिया गया है।',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
                             icon: const Icon(Icons.call_rounded, size: 16),
                             label: const Text('कॉल करें'),
                           ),

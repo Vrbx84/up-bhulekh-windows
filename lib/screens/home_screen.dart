@@ -631,9 +631,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             _MenuEntry(
               'आय/जाति/निवास (Status)',
-              'आवेदन संख्या डालकर स्थिति देखें',
+              'आवेदन संख्या, SLA गाइड व ऑफ़लाइन SRN',
               Icons.verified_user_rounded,
-              _PortalMode.web,
+              _PortalMode.hybrid,
               () => _open(context, const EdistrictStatusScreen()),
             ),
             _MenuEntry(

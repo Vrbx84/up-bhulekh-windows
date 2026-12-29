@@ -19,6 +19,7 @@ import 'package:up_bhulekh_windows/utils/csv_export.dart';
 import 'package:up_bhulekh_windows/utils/district_land_units.dart';
 import 'package:up_bhulekh_windows/utils/edistrict_status_helper.dart';
 import 'package:up_bhulekh_windows/utils/hindi_matcher.dart';
+import 'package:up_bhulekh_windows/utils/khatauni_pdf.dart';
 import 'package:up_bhulekh_windows/utils/live_sync_engine.dart';
 import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 import 'package:up_bhulekh_windows/utils/pinned_services.dart';
@@ -454,5 +455,17 @@ void main() {
     expect(toastScript, contains('&lt;Test&gt;'));
     expect(toastScript, contains('&amp;'));
     expect(WindowsToast.encodeUtf16LeBase64('OK'), isNotEmpty);
+  });
+
+  test('KhatauniPdf official format helpers match OriginalKhatauniPdf.kt', () {
+    expect(KhatauniPdf.krishiVarsh('2026-2027'), '01 जुलाई 2026 से 30 जून 2027');
+    expect(KhatauniPdf.krishiVarsh('1433'), '1433');
+    expect(KhatauniPdf.formatYearText('1413फ'), '1413फ०');
+    expect(KhatauniPdf.formatYearText('1413फ०'), '1413फ०');
+    expect(KhatauniPdf.formatRevenue('12.50'), '12.5');
+    expect(KhatauniPdf.formatRevenue('25.00'), '25');
+    expect(KhatauniPdf.maskLast4('123456789012'), '****9012');
+    expect(KhatauniPdf.maskLast4('ABCDE1234F'), '****234F');
+    expect(KhatauniPdf.maskLast4(''), '');
   });
 }

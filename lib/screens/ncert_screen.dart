@@ -224,14 +224,17 @@ class _NcertScreenState extends State<NcertScreen> {
                           runSpacing: 8,
                           children: [
                             OutlinedButton.icon(
-                              onPressed: () => _openExternal(book.prelimsPdfUrl),
+                              onPressed: () => _openInApp(
+                                '${book.title} — Prelims (PDF)',
+                                book.prelimsPdfUrl,
+                              ),
                               icon: const Icon(Icons.picture_as_pdf_rounded, size: 17),
-                              label: const Text('प्रारंभिक (Prelims)'),
+                              label: const Text('प्रारंभिक (PDF ऐप में)'),
                             ),
                             OutlinedButton.icon(
                               onPressed: () => _openExternal(book.fullBookZipUrl),
                               icon: const Icon(Icons.folder_zip_rounded, size: 17),
-                              label: const Text('पूरी किताब (ZIP)'),
+                              label: const Text('पूरी किताब (ZIP डाउनलोड)'),
                             ),
                             OutlinedButton.icon(
                               onPressed: () => _openInApp(book.title, book.portalUrl),
@@ -242,7 +245,7 @@ class _NcertScreenState extends State<NcertScreen> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'अध्याय PDF (सीधे ncert.nic.in से):',
+                          'अध्याय PDF (सीधे ऐप के अंदर ncert.nic.in से खुलेंगी):',
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
@@ -256,7 +259,10 @@ class _NcertScreenState extends State<NcertScreen> {
                           children: [
                             for (var ch = 1; ch <= book.endChapter; ch++)
                               FilledButton.tonal(
-                                onPressed: () => _openExternal(book.chapterPdfUrl(ch)),
+                                onPressed: () => _openInApp(
+                                  '${book.title} — अध्याय $ch',
+                                  book.chapterPdfUrl(ch),
+                                ),
                                 child: Text('अध्याय $ch'),
                               ),
                           ],
