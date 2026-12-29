@@ -187,12 +187,6 @@ class OfflinePostalDb {
   static Future<int> count() async => (await _ensureLoaded()).length;
 }
 
-List<String> _decodeGzipLines(Uint8List raw) {
-  final bytes = gzip.decode(raw);
-  final text = utf8.decode(bytes, allowMalformed: true);
-  return text.split('\n').where((l) => l.isNotEmpty).toList(growable: false);
-}
-
 class OfflineIfscDb {
   OfflineIfscDb._();
 
