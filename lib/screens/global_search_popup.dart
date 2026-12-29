@@ -791,7 +791,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
               end: Alignment.bottomRight,
               colors: [p.dialogTop, p.dialogBottom],
             ),
-            border: Border.all(color: p.cardBorderTop.withOpacity(0.55)),
+            border: Border.all(color: p.cardBorderTop.withValues(alpha: 0.55)),
           ),
           child: Material(
             color: Colors.transparent,
@@ -806,7 +806,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                       height: 38,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(11),
-                        color: p.accent.withOpacity(0.16),
+                        color: p.accent.withValues(alpha: 0.16),
                       ),
                       child: Icon(Icons.manage_search_rounded, color: p.accent, size: 22),
                     ),
@@ -1086,7 +1086,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                               child: Column(
                                 children: [
                                   Icon(Icons.travel_explore_rounded,
-                                      size: 46, color: p.accent.withOpacity(0.55)),
+                                      size: 46, color: p.accent.withValues(alpha: 0.55)),
                                   const SizedBox(height: 10),
                                   Text(
                                     'जिला → तहसील → ग्राम चुनकर Hindi या English में नाम / गाटा / खाता खोजें।',
@@ -1096,7 +1096,7 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                                   const SizedBox(height: 4),
                                   Text(
                                     'उदाहरण: "Asgar Ali", "Mo Moosa", "असगर अली", या गाटा "551" • शॉर्टकट: Ctrl+K',
-                                    style: TextStyle(color: p.textSecondary.withOpacity(0.8), fontSize: 12),
+                                    style: TextStyle(color: p.textSecondary.withValues(alpha: 0.8), fontSize: 12),
                                     textAlign: TextAlign.center,
                                   ),
                                 ],
@@ -1240,8 +1240,8 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
-                  color: p.accent.withOpacity(0.11),
-                  border: Border.all(color: p.accent.withOpacity(0.3)),
+                  color: p.accent.withValues(alpha: 0.11),
+                  border: Border.all(color: p.accent.withValues(alpha: 0.3)),
                 ),
                 child: Wrap(
                   spacing: 10,
@@ -1324,8 +1324,8 @@ class _GlobalSearchPopupState extends State<GlobalSearchPopup> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: p.bgMid.withOpacity(0.35),
-        border: Border.all(color: p.cardBorderTop.withOpacity(0.3)),
+        color: p.bgMid.withValues(alpha: 0.35),
+        border: Border.all(color: p.cardBorderTop.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

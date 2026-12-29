@@ -21,7 +21,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.22.0'
+          flutter-version: '3.44.2'
           channel: 'stable'
           cache: true
 
@@ -54,7 +54,10 @@ jobs:
             Write-Host "Patched windows/runner/Runner.rc metadata -> UP Info Hub (OriginalFilename preserved: up_bhulekh_windows.exe)"
           }
           # Apply UP Info Hub icon to Windows runner executable & installer
-          if (Test-Path "assets/icon.png") {
+          if (Test-Path "assets/app_icon.ico") {
+            Copy-Item "assets/app_icon.ico" "windows/runner/resources/app_icon.ico" -Force
+            Write-Host "Copied assets/app_icon.ico -> windows/runner/resources/app_icon.ico"
+          } elseif (Test-Path "assets/icon.png") {
             Add-Type -AssemblyName System.Drawing
             $icoPath = "windows/runner/resources/app_icon.ico"
             $src = [System.Drawing.Image]::FromFile((Resolve-Path "assets/icon.png").Path)

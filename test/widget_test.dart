@@ -25,6 +25,7 @@ import 'package:up_bhulekh_windows/utils/pinned_services.dart';
 import 'package:up_bhulekh_windows/utils/records_vault.dart';
 import 'package:up_bhulekh_windows/utils/up_guides_data.dart';
 import 'package:up_bhulekh_windows/utils/windows_scheduler.dart';
+import 'package:up_bhulekh_windows/utils/windows_toast.dart';
 
 void main() {
   testWidgets('UpBhulekhApp renders UP Info Hub dashboard with category tabs and badges',
@@ -445,5 +446,13 @@ void main() {
     );
     expect(args, contains('UPInfoHubBackgroundSync'));
     expect(args.last, contains('--sync-only'));
+
+    final toastScript = WindowsToast.buildPowerShellScript(
+      title: 'UP Info Hub <Test>',
+      message: 'बदलाव & अलर्ट',
+    );
+    expect(toastScript, contains('&lt;Test&gt;'));
+    expect(toastScript, contains('&amp;'));
+    expect(WindowsToast.encodeUtf16LeBase64('OK'), isNotEmpty);
   });
 }

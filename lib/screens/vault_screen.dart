@@ -311,7 +311,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                               vertical: 2,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: p.accent.withOpacity(0.16),
+                                              color: p.accent.withValues(alpha: 0.16),
                                               borderRadius: BorderRadius.circular(50),
                                             ),
                                             child: Text(

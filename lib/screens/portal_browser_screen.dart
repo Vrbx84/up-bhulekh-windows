@@ -6,10 +6,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:webview_windows/webview_windows.dart';
+import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
 class GovtPortal {
   final String title;
@@ -117,6 +119,7 @@ class PortalBrowserScreen extends StatefulWidget {
 }
 
 class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
+  static bool _envInitialized = false;
   final WebviewController _controller = WebviewController();
   final List<StreamSubscription<dynamic>> _subs = [];
   bool _ready = false;
@@ -142,6 +145,21 @@ class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
       return;
     }
     try {
+      if (!_envInitialized) {
+        try {
+          final supportDir = await getApplicationSupportDirectory();
+          final dataDir = Directory(p.join(supportDir.path, 'webview2_data'));
+          if (!await dataDir.exists()) {
+            await dataDir.create(recursive: true);
+          }
+          await WebviewController.initializeEnvironment(
+            userDataPath: dataDir.path,
+          );
+        } catch (_) {
+          // Environment may already be initialized or fall back to default path.
+        }
+        _envInitialized = true;
+      }
       await _controller.initialize();
       await _controller.setBackgroundColor(Colors.white);
       await _controller.setPopupWindowPolicy(WebviewPopupWindowPolicy.allow);
@@ -250,9 +268,9 @@ class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: p.accent.withOpacity(0.14),
+                  color: p.accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: p.accent.withOpacity(0.35)),
+                  border: Border.all(color: p.accent.withValues(alpha: 0.35)),
                 ),
                 child: SelectableText(
                   widget.hintBanner!,
@@ -267,9 +285,9 @@ class _PortalBrowserScreenState extends State<PortalBrowserScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: p.cardTop.withOpacity(0.55),
+                  color: p.cardTop.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: p.fieldBorder.withOpacity(0.4)),
+                  border: Border.all(color: p.fieldBorder.withValues(alpha: 0.4)),
                 ),
                 child: SelectableText(
                   _currentUrl,
@@ -396,7 +414,7 @@ class PortalHubScreen extends StatelessWidget {
                                   height: 40,
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(11),
-                                    color: p.accent.withOpacity(0.14),
+                                    color: p.accent.withValues(alpha: 0.14),
                                   ),
                                   child: Icon(portal.icon, color: p.accent, size: 21),
                                 ),

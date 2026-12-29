@@ -21,6 +21,7 @@ import 'package:up_bhulekh_windows/api/citizen_apis.dart';
 import 'package:up_bhulekh_windows/api/mandi_api.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
 import 'package:up_bhulekh_windows/utils/offline_dbs.dart';
+import 'package:up_bhulekh_windows/utils/windows_toast.dart';
 
 enum SyncState { idle, syncing, offline, partial, error }
 
@@ -446,6 +447,14 @@ class LiveSyncEngine extends ChangeNotifier {
       }
       await AppStore.saveMonitored(updated);
       _alertCount = updated.where((m) => m.lastChanges.isNotEmpty).length;
+      if (changed > 0 && reason != 'manual' && reason != 'settings') {
+        unawaited(
+          WindowsToast.show(
+            title: 'UP Info Hub — खतौनी बदलाव अलर्ट',
+            message: '$changed खाते में नया बदलाव मिला है। ऐप खोलकर जांचें।',
+          ),
+        );
+      }
       return changed > 0
           ? '$changed खाते में बदलाव मिला!'
           : '${list.length} खाते जांचे — कोई नया बदलाव नहीं';

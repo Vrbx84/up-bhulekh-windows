@@ -314,7 +314,7 @@ class _GuidesScreenState extends State<GuidesScreen> {
                               height: 42,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(12),
-                                color: p.accent.withOpacity(0.15),
+                                color: p.accent.withValues(alpha: 0.15),
                               ),
                               child: Icon(Icons.menu_book_rounded, color: p.accent, size: 22),
                             ),

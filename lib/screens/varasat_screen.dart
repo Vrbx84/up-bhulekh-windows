@@ -405,7 +405,7 @@ class _VarasatDetailDialog extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [p.dialogTop, p.dialogBottom],
             ),
-            border: Border.all(color: p.cardBorderTop.withOpacity(0.45)),
+            border: Border.all(color: p.cardBorderTop.withValues(alpha: 0.45)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -429,7 +429,7 @@ class _VarasatDetailDialog extends StatelessWidget {
                   ),
                 ],
               ),
-              Divider(color: p.fieldBorder.withOpacity(0.45)),
+              Divider(color: p.fieldBorder.withValues(alpha: 0.45)),
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
@@ -453,7 +453,7 @@ class _VarasatDetailDialog extends StatelessWidget {
                       _row(p, 'पता', a.applicantAddress),
                       _row(p, 'आवेदन स्थिति', a.statusText),
                       const SizedBox(height: 10),
-                      Divider(color: p.fieldBorder.withOpacity(0.4)),
+                      Divider(color: p.fieldBorder.withValues(alpha: 0.4)),
                       _sectionTitle(p, 'भाग-2: मृतक / खातेदार का विवरण'),
                       _row(p, 'उत्तराधिकार आधार', basis),
                       _row(
@@ -473,7 +473,7 @@ class _VarasatDetailDialog extends StatelessWidget {
                       _row(p, 'सम्पत्ति स्रोत', a.propertySource),
                       _row(p, 'पता', dAddr),
                       const SizedBox(height: 10),
-                      Divider(color: p.fieldBorder.withOpacity(0.4)),
+                      Divider(color: p.fieldBorder.withValues(alpha: 0.4)),
                       _sectionTitle(
                         p,
                         'भाग-3: भू-खण्ड / गाटा विवरण (${full.gatas.length})',
@@ -518,7 +518,7 @@ class _VarasatDetailDialog extends StatelessWidget {
                           );
                         }),
                       const SizedBox(height: 10),
-                      Divider(color: p.fieldBorder.withOpacity(0.4)),
+                      Divider(color: p.fieldBorder.withValues(alpha: 0.4)),
                       _sectionTitle(
                         p,
                         'भाग-4: वारिसों का विवरण (${full.waris.length})',
@@ -568,7 +568,7 @@ class _VarasatDetailDialog extends StatelessWidget {
                           a.riStatus.isNotEmpty ||
                           a.rejectReason.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        Divider(color: p.fieldBorder.withOpacity(0.4)),
+                        Divider(color: p.fieldBorder.withValues(alpha: 0.4)),
                         _sectionTitle(p, 'जांच आख्या'),
                         _row(p, 'लेखपाल जांच आख्या', a.lekhpalStatus),
                         _row(p, 'राजस्व निरीक्षक आख्या', a.riStatus),

@@ -51,7 +51,7 @@ class GlassBackdrop extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: RadialGradient(
-              colors: [color, color.withOpacity(0.0)],
+              colors: [color, color.withValues(alpha: 0.0)],
             ),
           ),
         ),
@@ -87,14 +87,14 @@ class GlassCard extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [p.cardTop, p.cardBottom],
             ),
-            border: Border.all(color: p.cardBorderTop.withOpacity(0.55), width: 1),
+            border: Border.all(color: p.cardBorderTop.withValues(alpha: 0.55), width: 1),
           ),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               onTap: onTap,
               mouseCursor: onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
-              hoverColor: p.accent.withOpacity(0.08),
+              hoverColor: p.accent.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(radius),
               child: Padding(padding: padding, child: child),
             ),
@@ -309,7 +309,7 @@ class _PickerDialogState<T> extends State<_PickerDialog<T>> {
               end: Alignment.bottomRight,
               colors: [p.dialogTop, p.dialogBottom],
             ),
-            border: Border.all(color: p.cardBorderTop.withOpacity(0.45)),
+            border: Border.all(color: p.cardBorderTop.withValues(alpha: 0.45)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -356,7 +356,7 @@ class _PickerDialogState<T> extends State<_PickerDialog<T>> {
                         shrinkWrap: true,
                         itemCount: filtered.length,
                         separatorBuilder: (_, __) =>
-                            Divider(height: 1, color: p.fieldBorder.withOpacity(0.4)),
+                            Divider(height: 1, color: p.fieldBorder.withValues(alpha: 0.4)),
                         itemBuilder: (_, i) {
                           final item = filtered[i];
                           return ListTile(
@@ -392,11 +392,11 @@ class ErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: p.isDark
-            ? const Color(0xFF450A0A).withOpacity(0.7)
+            ? const Color(0xFF450A0A).withValues(alpha: 0.7)
             : const Color(0xFFFFEBEE),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: p.isDark ? const Color(0xFFEF9A9A).withOpacity(0.5) : const Color(0xFFE57373),
+          color: p.isDark ? const Color(0xFFEF9A9A).withValues(alpha: 0.5) : const Color(0xFFE57373),
         ),
       ),
       child: Row(

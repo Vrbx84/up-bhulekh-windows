@@ -63,7 +63,7 @@ class _WeatherChartPainter extends CustomPainter {
     final step = days.length > 1 ? chartW / (days.length - 1) : 0.0;
 
     // 1. Rain probability soft bars
-    final barPaint = Paint()..color = const Color(0xFF38BDF8).withOpacity(0.28);
+    final barPaint = Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.28);
     for (var i = 0; i < days.length; i++) {
       final x = sidePad + i * step;
       final bh = (days[i].rainProb.clamp(0, 100) / 100.0) * (chartH * 0.45);

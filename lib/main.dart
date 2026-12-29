@@ -8,8 +8,10 @@ import 'package:up_bhulekh_windows/screens/global_search_popup.dart';
 import 'package:up_bhulekh_windows/screens/home_screen.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
+import 'package:up_bhulekh_windows/utils/desktop_lifecycle.dart';
 import 'package:up_bhulekh_windows/utils/live_sync_engine.dart';
 import 'package:up_bhulekh_windows/utils/offline_cache.dart';
+import 'package:windows_single_instance/windows_single_instance.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +21,16 @@ Future<void> main(List<String> args) async {
     await LiveSyncEngine.instance.loadPrefs();
     await LiveSyncEngine.instance.syncAll(reason: 'scheduled', headless: true);
     exit(0);
+  }
+  if (Platform.isWindows) {
+    await WindowsSingleInstance.ensureSingleInstance(
+      args,
+      'up_info_hub_windows_single_instance',
+      onSecondWindow: (_) {
+        unawaited(DesktopLifecycle.instance.bringToFront());
+      },
+    );
+    await DesktopLifecycle.instance.init();
   }
   runApp(const UpBhulekhApp());
 }

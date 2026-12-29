@@ -310,14 +310,14 @@ class GlassPalette {
         cardBottom: Color(0x0EFFFFFF),
         cardBorderTop: Color(0x47FFFFFF),
         cardBorderBottom: Color(0x17FFFFFF),
-        bannerTop: banner.withOpacity(0.92),
-        bannerBottom: bgBottom.withOpacity(0.88),
-        bannerBorder: accent.withOpacity(0.35),
+        bannerTop: banner.withValues(alpha: 0.92),
+        bannerBottom: bgBottom.withValues(alpha: 0.88),
+        bannerBorder: accent.withValues(alpha: 0.35),
         bannerContent: Colors.white,
-        dialogTop: bgMid.withOpacity(0.97),
-        dialogBottom: bgBottom.withOpacity(0.97),
+        dialogTop: bgMid.withValues(alpha: 0.97),
+        dialogBottom: bgBottom.withValues(alpha: 0.97),
         fieldFill: Color(0x1BFFFFFF),
-        fieldBorder: accent.withOpacity(0.32),
+        fieldBorder: accent.withValues(alpha: 0.32),
         accent: accent,
         secondary: secondary,
         textPrimary: Color(0xFFF0F6F4),
@@ -362,8 +362,6 @@ class ThemeController extends ChangeNotifier {
       onError: p.isDark ? Color(0xFF690005) : Colors.white,
       surface: p.isDark ? Color(0xFF14181E) : Colors.white,
       onSurface: p.textPrimary,
-      background: p.bgTop,
-      onBackground: p.textPrimary,
     );
     return ThemeData(
       useMaterial3: true,
@@ -371,7 +369,7 @@ class ThemeController extends ChangeNotifier {
       fontFamily: 'NotoSansDevanagari',
       colorScheme: scheme,
       scaffoldBackgroundColor: Colors.transparent,
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: p.cardTop,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),

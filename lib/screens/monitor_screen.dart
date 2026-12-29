@@ -210,8 +210,8 @@ class _MonitorScreenState extends State<MonitorScreen> {
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(10),
-                                  color: const Color(0xFFFFB74D).withOpacity(0.14),
-                                  border: Border.all(color: const Color(0xFFFFB74D).withOpacity(0.45)),
+                                  color: const Color(0xFFFFB74D).withValues(alpha: 0.14),
+                                  border: Border.all(color: const Color(0xFFFFB74D).withValues(alpha: 0.45)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,

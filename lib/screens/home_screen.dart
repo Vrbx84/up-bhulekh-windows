@@ -403,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(50),
-          color: p.cardTop.withOpacity(0.55),
+          color: p.cardTop.withValues(alpha: 0.55),
           border: Border.all(color: p.bannerBorder, width: 0.9),
         ),
         child: Row(
@@ -1339,9 +1339,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(14),
-                                color: sel ? p.accent.withOpacity(0.18) : Colors.transparent,
+                                color: sel ? p.accent.withValues(alpha: 0.18) : Colors.transparent,
                                 border: Border.all(
-                                  color: sel ? p.accent.withOpacity(0.6) : Colors.transparent,
+                                  color: sel ? p.accent.withValues(alpha: 0.6) : Colors.transparent,
                                 ),
                               ),
                               child: Row(
@@ -1595,7 +1595,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             height: 40,
                                             decoration: BoxDecoration(
                                               borderRadius: BorderRadius.circular(11),
-                                              color: p.accent.withOpacity(0.14),
+                                              color: p.accent.withValues(alpha: 0.14),
                                             ),
                                             child: Icon(row[i].icon, color: p.accent, size: 21),
                                           ),
@@ -1648,7 +1648,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   size: 18,
                                                   color: _pinnedServiceIds.contains(row[i].pinId)
                                                       ? p.accent
-                                                      : p.textSecondary.withOpacity(0.75),
+                                                      : p.textSecondary.withValues(alpha: 0.75),
                                                 ),
                                               ),
                                             ),

@@ -766,7 +766,7 @@ class _VaadDetailDialog extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             gradient: LinearGradient(colors: [p.dialogTop, p.dialogBottom]),
-            border: Border.all(color: p.cardBorderTop.withOpacity(0.45)),
+            border: Border.all(color: p.cardBorderTop.withValues(alpha: 0.45)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

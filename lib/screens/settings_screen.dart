@@ -6,6 +6,7 @@ import 'package:up_bhulekh_windows/api/mandi_api.dart';
 import 'package:up_bhulekh_windows/theme/app_theme.dart';
 import 'package:up_bhulekh_windows/theme/glass.dart';
 import 'package:up_bhulekh_windows/utils/app_store.dart';
+import 'package:up_bhulekh_windows/utils/desktop_lifecycle.dart';
 import 'package:up_bhulekh_windows/utils/live_sync_engine.dart';
 import 'package:up_bhulekh_windows/utils/offline_cache.dart';
 import 'package:up_bhulekh_windows/utils/offline_dbs.dart';
@@ -26,6 +27,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _resetJwtToo = false;
   bool _schedulerEnabled = false;
   bool _schedulerBusy = false;
+  bool _closeToTray = false;
+  bool _launchAtStartup = false;
   String? _lastDbSync;
   int _cacheItems = 0;
   int _cacheBytes = 0;
@@ -55,11 +58,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await LiveSyncEngine.instance.loadPrefs();
     final dbTs = await OfflineDbSync.lastUpdatedLabel();
     final schedOn = await WindowsScheduler.isEnabled();
+    final startupOn = await DesktopLifecycle.instance.isLaunchAtStartupEnabled();
     await _refreshCacheStats();
     if (!mounted) return;
     setState(() {
       _lastDbSync = dbTs;
       _schedulerEnabled = schedOn;
+      _closeToTray = DesktopLifecycle.instance.closeToTray;
+      _launchAtStartup = startupOn;
     });
   }
 
@@ -254,6 +260,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   _status = res.message;
                                 });
                               },
+                      ),
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Close बटन दबाने पर System Tray में छुपाएं',
+                          style: TextStyle(color: p.textPrimary, fontSize: 13.8),
+                        ),
+                        subtitle: Text(
+                          'चालू रखने पर X दबाने से ऐप पूरी तरह बंद नहीं होगा; System Tray आइकन से खोलें, सिंक करें या बंद करें।',
+                          style: TextStyle(color: p.textSecondary, fontSize: 11.8),
+                        ),
+                        value: _closeToTray,
+                        onChanged: (val) async {
+                          await DesktopLifecycle.instance.setCloseToTray(val);
+                          if (!mounted) return;
+                          setState(() => _closeToTray = val);
+                        },
+                      ),
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Windows के साथ शुरू करें',
+                          style: TextStyle(color: p.textPrimary, fontSize: 13.8),
+                        ),
+                        subtitle: Text(
+                          'डिफ़ॉल्ट रूप से बंद (OFF)। चालू करने पर लॉग-इन के साथ UP Info Hub स्वतः खुल जाएगा।',
+                          style: TextStyle(color: p.textSecondary, fontSize: 11.8),
+                        ),
+                        value: _launchAtStartup,
+                        onChanged: (val) async {
+                          final actual = await DesktopLifecycle.instance.setLaunchAtStartup(val);
+                          if (!mounted) return;
+                          setState(() => _launchAtStartup = actual);
+                        },
                       ),
                     ],
                   ),

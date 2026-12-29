@@ -1,10 +1,10 @@
 name: up_bhulekh_windows
-description: "UP Bhulekh khatauni app - Windows desktop version (unofficial). Land records: khatauni, registry, vaad, naksha, circle rate from official UP government portals."
+description: "UP Info Hub - Windows desktop edition (unofficial). Offline-First + Background Live Sync for UP land records & citizen services."
 publish_to: 'none'
-version: 1.1.0+1
+version: 1.2.0+1
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.12.0 <4.0.0'
 
 dependencies:
   flutter:
@@ -16,17 +16,22 @@ dependencies:
   pdf: ^3.11.0
   shared_preferences: ^2.2.2
   url_launcher: ^6.2.1
-  webview_windows: ^0.4.0
+  webview_flutter_windows: ^1.4.0
+  windows_single_instance: ^1.1.0
+  window_manager: ^0.5.1
+  tray_manager: ^0.5.2
+  launch_at_startup: ^0.5.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+  flutter_lints: ^5.0.0
 
 flutter:
   uses-material-design: true
   assets:
     - assets/icon.png
+    - assets/app_icon.ico
     - assets/brand_logo.png
     - assets/isrg_root_yr.pem
     - assets/sectigo_r46.pem

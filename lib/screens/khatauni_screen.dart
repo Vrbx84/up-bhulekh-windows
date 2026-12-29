@@ -771,7 +771,7 @@ class _OwnerSheetDialogState extends State<_OwnerSheetDialog> {
               end: Alignment.bottomRight,
               colors: [p.dialogTop, p.dialogBottom],
             ),
-            border: Border.all(color: p.cardBorderTop.withOpacity(0.55)),
+            border: Border.all(color: p.cardBorderTop.withValues(alpha: 0.55)),
           ),
           child: Material(
             color: Colors.transparent,
@@ -1039,7 +1039,7 @@ class _RorPopupDialogState extends State<_RorPopupDialog> {
               end: Alignment.bottomRight,
               colors: [p.dialogTop, p.dialogBottom],
             ),
-            border: Border.all(color: p.cardBorderTop.withOpacity(0.55)),
+            border: Border.all(color: p.cardBorderTop.withValues(alpha: 0.55)),
           ),
           child: Material(
             color: Colors.transparent,
