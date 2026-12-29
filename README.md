@@ -60,6 +60,7 @@ Visit **[Latest Release](https://github.com/Vrbx84/up-info-hub-windows/releases/
 - **Unified 50 MB LRU Cache (`lib/utils/offline_cache.dart`):** SHA-256 hashed JSON files with atomic `.tmp` rename writes, per-category stats, and **Stale-While-Revalidate + Offline-Fallback** (even expired cache is served offline instead of failing).
 - **Live Sync Engine (`lib/utils/live_sync_engine.dart`):** Automatically syncs on launch and periodically (default `30m`; configurable `15m / 30m / 1h / 6h / Off`) with `<2s` connectivity probe, concurrency guard, and rolling `sync.log` (max 200 KB). Click the Home status pill to inspect per-module status or trigger sync.
 - **Optional Closed-App Background Sync (OFF by default):** Toggle in **Settings** registers a per-user Windows Task Scheduler job (`UPInfoHubBackgroundSync`, no Admin needed) running `up_bhulekh_windows.exe --sync-only` headlessly without flashing a window. Removed cleanly during uninstall.
+- **Native Windows Desktop Lifecycle (Flutter `3.44.2`):** Single-instance window focusing (`windows_single_instance`), persisted window bounds + optional close-to-tray (`window_manager`), System Tray icon & Hindi menu (`tray_manager`), optional OFF-by-default launch-at-startup (`launch_at_startup`), persistent WebView2 `userDataPath` (`webview_flutter_windows`), and lightweight WinRT toast alerts on background `MonitoredKhata` changes.
 - **Release Integrity:** Every GitHub Release uploads `SHA256SUMS.txt` alongside `UP-Bhulekh-Setup.exe` and `up-info-hub-windows.zip`.
 
 ## Keyboard Shortcuts
