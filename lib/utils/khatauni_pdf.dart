@@ -334,8 +334,8 @@ class _CanvasPager {
 
   /// Grey disclaimer box with centered lines, matching OriginalKhatauniPdf.kt.
   Future<void> drawOfficialFooterBox(List<String> lines) async {
-    const size = 9.0;
-    const pad = 10.0;
+    const size = 7.8;
+    const pad = 7.0;
     final painters = lines
         .map((l) => layoutText(
               l,
@@ -347,12 +347,12 @@ class _CanvasPager {
         .toList();
     double h = pad * 2;
     for (final tp in painters) {
-      h += tp.height + 2.5;
+      h += tp.height + 2.0;
     }
     await ensureSpace(h);
     final rect = RRect.fromRectAndRadius(
       Rect.fromLTWH(margin, y, contentW, h),
-      const Radius.circular(6),
+      const Radius.circular(5),
     );
     canvas.drawRRect(rect, Paint()..color = _footerBg);
     canvas.drawRRect(
@@ -365,13 +365,13 @@ class _CanvasPager {
     double ly = y + pad;
     for (final tp in painters) {
       tp.paint(canvas, Offset(margin + (contentW - tp.width) / 2, ly));
-      ly += tp.height + 2.5;
+      ly += tp.height + 2.0;
     }
     y += h;
   }
 
   /// Single bordered full-width bar (used for official "श्रेणी : 1-क / ..." row).
-  Future<void> drawBorderedBar(String text, {double size = 9.0}) async {
+  Future<void> drawBorderedBar(String text, {double size = 8.8}) async {
     final tp = layoutText(
       text,
       size: size,
@@ -379,7 +379,7 @@ class _CanvasPager {
       weight: FontWeight.bold,
       maxWidth: contentW - 10,
     );
-    final h = tp.height + 7;
+    final h = tp.height + 6;
     await ensureSpace(h);
     final r = Rect.fromLTWH(margin, y, contentW, h);
     canvas.drawRect(r, Paint()..color = const Color(0xFFFFFFFF));
@@ -390,7 +390,7 @@ class _CanvasPager {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.8,
     );
-    tp.paint(canvas, Offset(margin + 5, y + 3.5));
+    tp.paint(canvas, Offset(margin + 5, y + 3));
     y += h;
   }
 
@@ -472,7 +472,7 @@ class _CanvasPager {
       required bool center,
       double minHeight = 0,
     }) async {
-      final lineHeight = size * 1.4;
+      final lineHeight = size * 1.24;
       final wrappedCells = <List<_StyledLine>>[];
       int maxLines = 1;
       for (int i = 0; i < cells.length; i++) {
@@ -552,7 +552,7 @@ class _CanvasPager {
       groupHeaders.map((gh) => [_sLine(gh.value, bold: true)]).toList(),
       groupWidths,
       groupXs,
-      size: 9.5,
+      size: 8.8,
       bold: true,
       bgColor: _headerBg,
       center: true,
@@ -563,7 +563,7 @@ class _CanvasPager {
       headers.map((h) => [_sLine(h, bold: true)]).toList(),
       colWidths,
       colX,
-      size: 8.3,
+      size: 7.6,
       bold: true,
       bgColor: _headerBg,
       center: true,
@@ -575,7 +575,7 @@ class _CanvasPager {
         row,
         colWidths,
         colX,
-        size: 9.2,
+        size: 8.8,
         bold: false,
         bgColor: null,
         center: false,
@@ -589,7 +589,7 @@ class _CanvasPager {
         totalRow,
         colWidths,
         colX,
-        size: 9.2,
+        size: 8.8,
         bold: true,
         bgColor: _footerBg,
         center: false,
@@ -874,10 +874,16 @@ class KhatauniPdf {
     return d.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
+  /// True only if portal returned a real value (hides blank, "-", "--", "0", "null").
+  static bool _isMeaningful(String? value) {
+    final v = value?.trim() ?? '';
+    return v.isNotEmpty && v != '-' && v != '--' && v != '0' && v.toLowerCase() != 'null';
+  }
+
   /// Masks Aadhaar/PAN keeping only last 4 characters.
   static String maskLast4(String value) {
+    if (!_isMeaningful(value)) return '';
     final v = value.trim();
-    if (v.isEmpty) return '';
     final tail = v.length > 4 ? v.substring(v.length - 4) : v;
     return '****$tail';
   }
@@ -927,8 +933,8 @@ class KhatauniPdf {
     final pager = _CanvasPager(
       pageW: 842,
       pageH: 595,
-      margin: 28,
-      bottomPad: 26,
+      margin: 24,
+      bottomPad: 22,
       watermark: true,
       showPageNumbers: true,
     );
@@ -936,18 +942,18 @@ class KhatauniPdf {
     // Header
     await pager.drawTextBlock(
       'उद्धरण खतौनी (अप्रमाणित प्रति)',
-      size: 15,
+      size: 14.5,
       color: dark,
       weight: FontWeight.bold,
       align: TextAlign.center,
-      spaceAfter: 2,
+      spaceAfter: 1.5,
     );
     await pager.drawTextBlock(
       'दिनांक: ${_officialTimestamp()}',
-      size: 9,
+      size: 8.5,
       color: grey,
       align: TextAlign.right,
-      spaceAfter: 4,
+      spaceAfter: 3,
     );
     await pager.drawInfoRow([
       MapEntry('जनपद', district.hindi),
@@ -959,7 +965,7 @@ class KhatauniPdf {
       MapEntry('कृषि वर्ष', krishiVarsh(fasli)),
       MapEntry('खाता संख्या', detail.khata),
     ]);
-    await pager.space(5);
+    await pager.space(4);
 
     // Official bordered category bar directly above the main table
     if (detail.landTypes.isNotEmpty) {
@@ -991,27 +997,27 @@ class KhatauniPdf {
       final list = <_StyledLine>[];
       for (int i = 0; i < owners.length; i++) {
         final o = owners[i];
-        final main = [o.name, o.father, o.address].where((s) => s.trim().isNotEmpty).join(' / ');
+        final main = [o.name, o.father, o.address].where(_isMeaningful).join(' / ');
         list.add(_sLine('${i + 1}) $main'));
         final extras = <String>[];
-        if (o.caste.trim().isNotEmpty && o.caste.trim() != '0') {
-          extras.add('जाति कोड: ${o.caste}');
+        if (_isMeaningful(o.caste)) {
+          extras.add('जाति कोड: ${o.caste.trim()}');
         }
-        if (o.aadhar.trim().isNotEmpty) {
+        if (_isMeaningful(o.aadhar)) {
           extras.add('आधार: ${maskLast4(o.aadhar)}');
         }
-        if (o.pan.trim().isNotEmpty) {
+        if (_isMeaningful(o.pan)) {
           extras.add('पेन: ${maskLast4(o.pan)}');
         }
-        if (o.dob.trim().isNotEmpty) {
-          extras.add('जन्मतिथि: ${o.dob}');
+        if (_isMeaningful(o.dob)) {
+          extras.add('जन्मतिथि: ${o.dob.trim()}');
         }
         if (extras.isNotEmpty) list.add(_sLine(extras.join(' / ')));
       }
       ownerCell = list;
-    } else if ((record.name ?? '').trim().isNotEmpty) {
+    } else if (_isMeaningful(record.name)) {
       final parts = [record.name ?? '', record.father ?? '']
-          .where((s) => s.trim().isNotEmpty)
+          .where(_isMeaningful)
           .join(' / ');
       ownerCell = [_sLine('1) $parts')];
     } else {
@@ -1021,20 +1027,19 @@ class KhatauniPdf {
     final commencementCell = <_StyledLine>[];
     for (int i = 0; i < detail.commencement.length; i++) {
       final c = detail.commencement[i];
-      final prefix = detail.commencement.length > 1 || c.orderNo.trim().isNotEmpty
-          ? '${i + 1}) '
-          : '';
-      if (c.designation.trim().isNotEmpty) {
+      final hasOrder = _isMeaningful(c.orderNo);
+      final prefix = detail.commencement.length > 1 || hasOrder ? '${i + 1}) ' : '';
+      if (_isMeaningful(c.designation)) {
         commencementCell.add(_sLine('$prefix${c.designation.trim()} /'));
       }
-      if (c.orderNo.trim().isNotEmpty) {
-        final orderPrefix = c.designation.trim().isEmpty ? prefix : '';
+      if (hasOrder) {
+        final orderPrefix = !_isMeaningful(c.designation) ? prefix : '';
         commencementCell.add([
           if (orderPrefix.isNotEmpty) _Seg(orderPrefix),
           _Seg('${c.orderNo.trim()} /', color: red, underline: true),
         ]);
       }
-      final tail = [c.orderDate, c.transferDesc].where((s) => s.trim().isNotEmpty).join(' / ');
+      final tail = [c.orderDate, c.transferDesc].where(_isMeaningful).join(' / ');
       if (tail.isNotEmpty) {
         commencementCell.add(_sLine(tail));
       }
@@ -1043,7 +1048,7 @@ class KhatauniPdf {
     final shareCell = <_StyledLine>[];
     for (int i = 0; i < owners.length; i++) {
       final sh = owners[i].share.trim();
-      shareCell.add((sh.isNotEmpty && sh != '-') ? _sLine('${i + 1}) $sh') : _sLine('${i + 1})'));
+      shareCell.add(_isMeaningful(sh) ? _sLine('${i + 1}) $sh') : _sLine('${i + 1})'));
     }
 
     final hissaCell = <_StyledLine>[];
@@ -1086,7 +1091,7 @@ class KhatauniPdf {
     ];
 
     await pager.drawOfficialTable(
-      colWidths: const [52, 190, 130, 44, 118, 66, 52, 66, 68],
+      colWidths: const [52, 194, 132, 44, 120, 66, 52, 66, 68],
       groupHeaders: const [
         MapEntry(1, ''),
         MapEntry(1, 'खातेदार का विवरण'),
@@ -1110,7 +1115,7 @@ class KhatauniPdf {
     );
 
     // ---- Mutation table (10)-(16) ----
-    await pager.space(8);
+    await pager.space(6);
     final removed = detail.mutationRemoved;
     final added = detail.mutationAdded;
     final mutationRowCount = [removed.length, added.length, 1].reduce((a, b) => a > b ? a : b);
@@ -1119,31 +1124,31 @@ class KhatauniPdf {
     for (int i = 0; i < mutationRowCount; i++) {
       final r = i < removed.length ? removed[i] : null;
       final a = i < added.length ? added[i] : null;
-      final orderNo = (r != null && r.orderNo.trim().isNotEmpty)
-          ? r.orderNo
-          : (a?.orderNo ?? '');
+      final orderNo = (r != null && _isMeaningful(r.orderNo))
+          ? r.orderNo.trim()
+          : ((a != null && _isMeaningful(a.orderNo)) ? a.orderNo.trim() : '');
       final gataWithCode = detail.uniqueCode.trim().isNotEmpty
           ? '${record.khasra}\n(${detail.uniqueCode})'
           : record.khasra;
       final rText = r == null
           ? ''
-          : [r.name, r.father, r.address].where((s) => s.trim().isNotEmpty).join(' / ');
+          : [r.name, r.father, r.address].where(_isMeaningful).join(' / ');
       final aText = a == null
           ? ''
-          : [a.name, a.father, a.address].where((s) => s.trim().isNotEmpty).join(' / ');
+          : [a.name, a.father, a.address].where(_isMeaningful).join(' / ');
       mutationRows.add([
-        hasAnyMutation && orderNo.trim().isNotEmpty ? [_sLine('${i + 1}) $orderNo')] : const [],
+        hasAnyMutation && orderNo.isNotEmpty ? [_sLine('${i + 1}) $orderNo')] : const [],
         r != null ? [_sLine('${i + 1}.1) ${rText.isEmpty ? "/ /" : rText}')] : const [],
         r != null ? [_sLine(gataWithCode)] : const [],
-        (r != null && r.hissa.trim().isNotEmpty) ? [_sLine(r.hissa)] : const [],
+        (r != null && _isMeaningful(r.hissa)) ? [_sLine(r.hissa)] : const [],
         a != null ? [_sLine('${i + 1}.1) ${aText.isEmpty ? "/ /" : aText}')] : const [],
         a != null ? [_sLine(gataWithCode)] : const [],
-        (a != null && a.hissa.trim().isNotEmpty) ? [_sLine(a.hissa)] : const [],
+        (a != null && _isMeaningful(a.hissa)) ? [_sLine(a.hissa)] : const [],
       ]);
     }
 
     await pager.drawOfficialTable(
-      colWidths: const [150, 170, 76, 62, 170, 76, 82],
+      colWidths: const [152, 172, 76, 62, 172, 76, 84],
       groupHeaders: const [
         MapEntry(1, 'नामान्तरण / परिवर्तन का विवरण'),
         MapEntry(3, 'खारिज किया गया'),
@@ -1159,17 +1164,17 @@ class KhatauniPdf {
         '(16)\nक्षेत्रफल (हे०)',
       ],
       rows: mutationRows,
-      minRowHeight: 34,
+      minRowHeight: 24,
     );
 
     // ---- Sections (17)-(19) + पूर्व आदेश ----
-    await pager.space(8);
-    await pager.ensureSpace(16);
+    await pager.space(6);
+    await pager.ensureSpace(14);
     final s17 = TextPainter(
       text: const TextSpan(
         text: '(17) भूमि के सम्बन्ध में विचाराधीन राजस्व वाद की कम्प्यूटरीकृत संख्या',
         style: TextStyle(
-          fontSize: 9.8,
+          fontSize: 9.2,
           color: blue,
           decoration: TextDecoration.underline,
           decorationColor: blue,
@@ -1180,79 +1185,79 @@ class KhatauniPdf {
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: pager.contentW);
     s17.paint(pager.canvas, Offset(pager.margin, pager.y));
-    pager.y += s17.height + 2;
+    pager.y += s17.height + 1.5;
     for (int i = 0; i < detail.pendingCaseTexts.length; i++) {
       await pager.drawTextBlock('${i + 1}) ${detail.pendingCaseTexts[i]}',
-          size: 9.0, color: dark, indent: 12, spaceAfter: 1.5);
+          size: 8.5, color: dark, indent: 10, spaceAfter: 1.0);
     }
 
-    await pager.space(4);
+    await pager.space(3);
     await pager.drawTextBlock(
       '(18) बंधक/बंधक-मुक्त होने की स्थिति',
-      size: 9.8,
+      size: 9.2,
       color: dark,
       weight: FontWeight.bold,
-      spaceAfter: 2,
+      spaceAfter: 1.5,
     );
     await pager.drawTextBlock(
       '(18.1) बंधक होने की स्थिति (संस्था अथवा बैंक का नाम/कोड/बंधक का दिनांक/धनराशि/आवेदन संख्या/खातेदार(पिता-पति-संरक्षक)) :',
-      size: 9.0,
+      size: 8.4,
       color: dark,
       weight: FontWeight.bold,
-      spaceAfter: 1.5,
+      spaceAfter: 1.0,
     );
     for (int i = 0; i < detail.chargeTexts.length; i++) {
       await pager.drawTextBlock('${i + 1}) ${detail.chargeTexts[i]}',
-          size: 8.8, color: dark, indent: 10, spaceAfter: 1.5);
+          size: 8.2, color: dark, indent: 10, spaceAfter: 1.0);
     }
     await pager.drawTextBlock(
       '(18.2) बंधक-मुक्त होने की स्थिति (संस्था अथवा बैंक का नाम/कोड/बंधक-मुक्त का दिनांक/धनराशि/आवेदन संख्या/खातेदार(पिता-पति-संरक्षक)) :',
-      size: 9.0,
+      size: 8.4,
       color: dark,
       weight: FontWeight.bold,
-      spaceAfter: 1.5,
+      spaceAfter: 1.0,
     );
     for (int i = 0; i < detail.dechargeTexts.length; i++) {
       await pager.drawTextBlock('${i + 1}) ${detail.dechargeTexts[i]}',
-          size: 8.8, color: dark, indent: 10, spaceAfter: 1.5);
+          size: 8.2, color: dark, indent: 10, spaceAfter: 1.0);
     }
 
-    await pager.space(4);
+    await pager.space(3);
     await pager.drawTextBlock(
       '(19) अभ्युक्ति :',
-      size: 9.8,
+      size: 9.2,
       color: dark,
       weight: FontWeight.bold,
-      spaceAfter: 1.5,
+      spaceAfter: 1.0,
     );
     if (detail.abhyukti.isEmpty) {
-      await pager.drawTextBlock('--', size: 8.8, color: dark, spaceAfter: 2);
+      await pager.drawTextBlock('--', size: 8.2, color: dark, spaceAfter: 1.5);
     } else {
       for (int i = 0; i < detail.abhyukti.length; i++) {
         await pager.drawTextBlock('${i + 1}) ${detail.abhyukti[i]}',
-            size: 8.8, color: dark, indent: 6, spaceAfter: 1.5);
+            size: 8.2, color: dark, indent: 6, spaceAfter: 1.0);
       }
     }
 
-    await pager.space(4);
+    await pager.space(3);
     await pager.drawTextBlock(
       'पूर्व आदेशों का विवरण :',
-      size: 9.8,
+      size: 9.2,
       color: dark,
       weight: FontWeight.bold,
-      spaceAfter: 1.5,
+      spaceAfter: 1.0,
     );
     if (detail.oldOrders.isEmpty) {
-      await pager.drawTextBlock('--', size: 8.8, color: dark, spaceAfter: 2);
+      await pager.drawTextBlock('--', size: 8.2, color: dark, spaceAfter: 1.5);
     } else {
       for (int i = 0; i < detail.oldOrders.length; i++) {
         await pager.drawTextBlock('${i + 1}) ${detail.oldOrders[i]}',
-            size: 8.8, color: dark, indent: 6, spaceAfter: 1.5);
+            size: 8.2, color: dark, indent: 6, spaceAfter: 1.0);
       }
     }
 
     // ---- Official NIC disclaimer box (exact 4-line upbhulekh.gov.in footer) ----
-    await pager.space(8);
+    await pager.space(6);
     await pager.drawOfficialFooterBox(const [
       'कृपया उक्त खसरे की प्रस्थिति (भूखंड (गाटा) के वाद ग्रस्त /विक्रय /भू-नक्शा /नामांतरण बही ) हेतु खसरा संख्या पर क्लिक करें।',
       'Disclaimer: उक्त आँकडे मात्र अवलोकनार्थ हैं, उक्त विवरण अद्यतन है, तहसील कम्प्यूटर केन्द्र एवम सी.एस.सी /लोकवाणी केन्द्र से उद्धरण की प्रमाणित प्रति प्राप्त की जा सकती है।',
