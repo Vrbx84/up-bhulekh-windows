@@ -128,6 +128,7 @@ class OfflineCache {
   Directory? _dir;
   bool _initialized = false;
   Future<void>? _initFuture;
+  Future<void> _writeChain = Future<void>.value();
   final Map<String, _CacheMeta> _index = {};
 
   OfflineCache({
@@ -227,20 +228,24 @@ class OfflineCache {
     return File(p.join(dir.path, fname));
   }
 
-  Future<void> _atomicWrite(File target, String content) async {
-    final tmp = File('${target.path}.tmp');
-    await tmp.writeAsString(content, encoding: utf8, flush: true);
-    try {
-      await tmp.rename(target.path);
-    } catch (_) {
-      // Windows fallback if destination is briefly held open
-      await target.writeAsString(content, encoding: utf8, flush: true);
-      if (await tmp.exists()) {
-        try {
-          await tmp.delete();
-        } catch (_) {}
+  Future<void> _atomicWrite(File target, String content) {
+    final op = _writeChain.then((_) async {
+      final tmp = File('${target.path}.tmp');
+      await tmp.writeAsString(content, encoding: utf8, flush: true);
+      try {
+        await tmp.rename(target.path);
+      } catch (_) {
+        // Windows fallback if destination is briefly held open
+        await target.writeAsString(content, encoding: utf8, flush: true);
+        if (await tmp.exists()) {
+          try {
+            await tmp.delete();
+          } catch (_) {}
+        }
       }
-    }
+    });
+    _writeChain = op.catchError((_) {});
+    return op;
   }
 
   /// Stores a string payload under [key] and [category]. Skips blank/captcha data.
@@ -314,8 +319,10 @@ class OfflineCache {
       if (touch) {
         meta.lastAccessMs = now;
         map['lastAccessMs'] = now;
-        // Best-effort LRU timestamp persistence
-        unawaited(_atomicWrite(file, jsonEncode(map)).catchError((_) {}));
+        // Serialize and await LRU timestamp write to prevent Windows file-lock races.
+        try {
+          await _atomicWrite(file, jsonEncode(map));
+        } catch (_) {}
       }
       return CachedEntry.fromJson(map, sizeBytes: meta.sizeBytes);
     } catch (_) {
@@ -401,6 +408,7 @@ class OfflineCache {
   /// Removes a single entry by [key].
   Future<void> remove(String key) async {
     await init();
+    await _writeChain;
     final meta = _index.remove(key);
     final dir = _dir;
     if (meta != null && dir != null) {
@@ -427,6 +435,7 @@ class OfflineCache {
   /// Clears the entire offline cache directory.
   Future<void> clearAll() async {
     await init();
+    await _writeChain;
     _index.clear();
     final dir = _dir;
     if (dir != null && await dir.exists()) {
