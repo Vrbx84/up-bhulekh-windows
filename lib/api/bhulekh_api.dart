@@ -819,7 +819,7 @@ class BhulekhApi {
         arr = container['data'] as List;
       }
       if (arr == null) return const [];
-      const skip = ['serial', 'aadhar', 'pan', 'device', 'id', 'code', 'flag', 'seq'];
+      const skip = ['serial', 'aadhar', 'pan', 'device', 'id', 'flag', 'seq'];
       final result = <String>[];
       for (final item in arr) {
         if (item is! Map) continue;
@@ -827,6 +827,7 @@ class BhulekhApi {
         item.forEach((k, v) {
           final kl = k.toString().toLowerCase();
           if (skip.any((s) => kl.contains(s))) return;
+          if (kl.contains('code') && !kl.contains('bank')) return;
           final vs = v?.toString().trim() ?? '';
           if (vs.isNotEmpty && vs != 'null' && vs != '0') parts.add(vs);
         });
