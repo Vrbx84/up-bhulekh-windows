@@ -152,15 +152,30 @@ jobs:
           if (-not (Test-Path "UP-Bhulekh-Setup.exe")) {
             throw "UP-Bhulekh-Setup.exe was not generated!"
           }
+
+      - name: Build Microsoft Store Package (.msix)
+        shell: pwsh
+        run: |
+          dart run msix:create --store --version "1.2.${{ github.run_number }}.0"
+          $msixFile = Get-ChildItem -Path "build\windows" -Filter "*.msix" -Recurse | Select-Object -First 1
+          if (-not $msixFile) {
+            throw "MSIX package was not generated!"
+          }
+          Copy-Item $msixFile.FullName "up_info_hub_windows.msix" -Force
+          Write-Host "Generated up_info_hub_windows.msix ($((Get-Item 'up_info_hub_windows.msix').Length) bytes)"
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
           $sums = @()
-          foreach ($artifact in @("UP-Bhulekh-Setup.exe", "up-info-hub-windows.zip")) {
+          foreach ($artifact in @("UP-Bhulekh-Setup.exe", "up-info-hub-windows.zip", "up_info_hub_windows.msix")) {
             $h = (Get-FileHash -Path $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
             $sums += "$h  $artifact"
           }
           $sums | Set-Content -Path "SHA256SUMS.txt" -Encoding ASCII
           Write-Host "Generated SHA256SUMS.txt:"
           Get-Content "SHA256SUMS.txt"
-          Get-Item "UP-Bhulekh-Setup.exe", "up-info-hub-windows.zip", "SHA256SUMS.txt" | Select-Object Name, Length
+          Get-Item "UP-Bhulekh-Setup.exe", "up-info-hub-windows.zip", "up_info_hub_windows.msix", "SHA256SUMS.txt" | Select-Object Name, Length
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
@@ -169,6 +184,7 @@ jobs:
           path: |
             UP-Bhulekh-Setup.exe
             up-info-hub-windows.zip
+            up_info_hub_windows.msix
             SHA256SUMS.txt
 
       - name: Upload release asset
@@ -178,6 +194,7 @@ jobs:
           files: |
             UP-Bhulekh-Setup.exe
             up-info-hub-windows.zip
+            up_info_hub_windows.msix
             SHA256SUMS.txt
           tag_name: v${{ github.run_number }}
           name: "Windows Build ${{ github.run_number }}"
@@ -185,5 +202,6 @@ jobs:
             Automated Windows release build of UP Info Hub (Unofficial) — Offline-First + Background Live Sync Edition.
             - **UP-Bhulekh-Setup.exe** — Installable setup wizard (Start Menu + optional Desktop shortcut + WebView2 auto-check + Uninstaller)
             - **up-info-hub-windows.zip** — Portable archive (extract all and run `up_bhulekh_windows.exe`)
-            - **SHA256SUMS.txt** — SHA-256 integrity checksums for both release files
+            - **up_info_hub_windows.msix** — Microsoft Store package (Store ID: `9P0QLS3NTC1V`)
+            - **SHA256SUMS.txt** — SHA-256 integrity checksums for all release files
           generate_release_notes: true

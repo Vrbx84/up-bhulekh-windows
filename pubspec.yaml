@@ -26,6 +26,19 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  msix: ^3.16.8
+
+msix_config:
+  display_name: UP Info Hub (Unofficial)
+  publisher_display_name: Vrbx84
+  identity_name: Vrbx84.UPInfoHubUnofficial
+  publisher: CN=5A4CAF97-0DD2-49CC-AE7D-EF419038DA38
+  msix_version: 1.2.0.0
+  logo_path: assets/icon.png
+  capabilities: internetClient
+  store: true
+  languages: en-us, hi-in
+  output_name: up_info_hub_windows
 
 flutter:
   uses-material-design: true
