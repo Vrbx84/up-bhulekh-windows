@@ -8,8 +8,13 @@
 [![Latest Release](https://img.shields.io/github/v/release/Vrbx84/up-info-hub-windows?label=Release)](https://github.com/Vrbx84/up-info-hub-windows/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/Vrbx84/up-info-hub-windows/total?label=Total%20Downloads&color=3DDC84)](https://github.com/Vrbx84/up-info-hub-windows/releases)
 [![Latest Downloads](https://img.shields.io/github/downloads/Vrbx84/up-info-hub-windows/latest/total?label=Latest%20Downloads&color=0EA5E9)](https://github.com/Vrbx84/up-info-hub-windows/releases/latest)
-[![Telegram Channel](https://img.shields.io/badge/Telegram-%40up__info__hub-26A5E4?logo=telegram&logoColor=white)](https://t.me/up_info_hub)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+<p align="center">
+  <a href="https://t.me/up_info_hub">
+    <img src="https://img.shields.io/badge/Join%20Telegram%20Channel-%40up__info__hub-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" height="42" alt="Join Telegram Channel @up_info_hub" />
+  </a>
+</p>
 
 Unofficial Windows 10/11 desktop app for Uttar Pradesh land records & citizen services — **Khatauni, Bhu-Naksha, Vaad (RCCMS), Varasat, Jansunwai (IGRS), Mandi Rate (with Price Bars), Kisan Weather (with 7-Day Charts), Offline 1.54L+ India Post PIN DB, Offline 1.83L+ Bank IFSC DB, 8 Hindi Govt Guides + Fillable PDF Drafts, 75-District Land Units & Stamp Duty Calculator, Saved Records Vault (JSON/CSV Backup), Registry, Circle Rate, UP Police, eCourts, and In-App WebView2 Portal Hub**.
 
