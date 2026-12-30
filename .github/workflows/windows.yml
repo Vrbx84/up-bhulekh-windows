@@ -213,13 +213,16 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:TELEGRAM_BOT_TOKEN) -or [string]::IsNullOrWhiteSpace($env:TELEGRAM_CHAT_ID)) {
             Write-Host "Telegram secrets not set; skipping."
             exit 0
           }
           $url = "https://github.com/${{ github.repository }}/releases/tag/v${{ github.run_number }}"
-          $caption = "💻 UP Info Hub (Windows) Build ${{ github.run_number }}`n`nSetup (.exe) attached above.`nZIP & MSIX: $url"
+          $msg = if ([string]::IsNullOrWhiteSpace($env:COMMIT_MSG)) { "New release build" } else { $env:COMMIT_MSG.Trim() }
+          if ($msg.Length -gt 500) { $msg = $msg.Substring(0, 500) + "..." }
+          $caption = "💻 UP Info Hub (Windows) Build ${{ github.run_number }}`n`n📝 What's New:`n$msg`n`nSetup (.exe) attached above.`nZIP & MSIX: $url"
           curl.exe -fsS -X POST "https://api.telegram.org/bot$($env:TELEGRAM_BOT_TOKEN)/sendDocument" `
             --form-string "chat_id=$($env:TELEGRAM_CHAT_ID)" `
             -F "document=@UP-Bhulekh-Setup.exe" `
